@@ -53,6 +53,24 @@ Straight line between the two anchors, clipped to 0 to 1, except quiet reach.
 
 Definition A calls a quiet road a connector if it isn't on a dead-end branch and is in the top quarter of its area's quiet roads for paths between points 2 to 15 km apart. Those paths may use short busy links, with each busy metre counted as 5.
 
+## Measuring real places
+
+Added before any real place was scored.
+
+| Choice | Value |
+| --- | --- |
+| Core | 4 km around a centre: Woodside 37.445, -122.245; Atlanta 33.775, -84.345; San Fernando Valley 34.195, -118.490 |
+| Network | everything within 40 km of the centre |
+| Urban | over 500 people per square km within 1 km (GHSL 2020). Decides which half of the traffic table applies |
+| Bike paths and service roads | usable as links, but add no quiet-reach km, because the measure is road. Driveways and parking aisles are left out |
+| Private | `access` or `vehicle` of private or no, unless bikes are explicitly allowed |
+| Unknown surface | treated as paved and reported. Tracks and paths need a paved tag |
+| Climbing per km | elevation every 30 m, smoothed over 90 m; total rise and fall divided by two, so direction doesn't matter. Bridges and tunnels are straight lines between their ends |
+| Weather | gridMET, 2016 to 2025, averaged over the counted roads |
+| Canopy and land cover | NLCD 2024. Natural means water, barren, forest, shrub, grassland and wetland |
+| Stops | half a stop for each end of a street at a signal, and half for each stop sign, since most face one direction |
+| Components other than quiet reach | measured on the counted roads for each ride length, then mixed 0.7 / 0.3 |
+
 ## Known risk, recorded in advance
 
 Quiet reach counts kilometres of road, and dense suburbs have far more road per square km than the hills above Woodside. If the valley's side streets line up across its arterials, the valley could win on quiet reach and fail test 2. The model has only the busy-road limit, crossing cost and detour rule to prevent that. If it happens, it counts as a failure, not a reason to adjust the anchors.
@@ -61,3 +79,4 @@ Quiet reach counts kilometres of road, and dense suburbs have far more road per 
 
 - 2026-12-21: first version, before any real data was downloaded.
 - 2026-12-21: definition A may use short busy links at 5 times their length, as the plan intended. Still no real data.
+- 2026-12-21: added "Measuring real places". The author accepted the assumptions above. Road data was downloading; nothing had been scored.
