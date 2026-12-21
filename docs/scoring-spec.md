@@ -1,0 +1,62 @@
+# Scoring spec, milestone 1
+
+Fixed before any real place is scored. [plan.md](plan.md) sets the components, weights and five tests; this file adds the numbers the plan left open. Every value here is a judgment, not a measurement, unless it says otherwise.
+
+**Changing it:** edit this file and `score.py` together, in a commit that says why, and add a line to the change log. A change made after seeing a score is labeled as such.
+
+## Rides
+
+| Setting | Value | From |
+| --- | --- | --- |
+| Short ride | 1.5 h, weight 0.7 | Plan |
+| Long ride | 3.5 h, weight 0.3 | Plan |
+| Average speed | 22 km/h, so 33 km and 77 km | Chosen here |
+| Quiet | at most 2,000 cars a day (tested 1,000 to 3,000) | Plan |
+| Riding along busy roads | at most 805 m (0.5 mile) over the whole ride, out and back | Plan |
+| Detour | at most 25% longer than the shortest route by any road (50% also tested) | Plan |
+| Short-trip allowance | a detour of up to 500 m always passes | Chosen here |
+| Crossing a busy road | costs the same as 100 m of riding | Chosen here |
+| Dead-end branch | a part joined to the rest by a single road, with under 5 km of road in it | Chosen here |
+
+## Components
+
+Straight line between the two anchors, clipped to 0 to 1, except quiet reach.
+
+| Component | Weight | Measure | Scores 0 | Scores 1 |
+| --- | --- | --- | --- | --- |
+| Quiet reach | 45 | km of distinct quiet, paved, public road that fits on a closed ride within the limits above and isn't on a dead-end branch. Logarithmic | 1 ride length (33 or 77 km) | 30 ride lengths (990 or 2,310 km) |
+| Climbing, 60% part | 15 | metres climbed per km on those roads | 2 m/km | 12 m/km |
+| Climbing, 40% part | | gain of the biggest sustained climb: averages 3% or more, no dip over 10 m | 0 m | 400 m |
+| Scenery | 15 | the better of two: tree canopy, or natural land share, within 100 m | 5% canopy, 0% natural | 50% canopy, 80% natural |
+| Rideable days | 15 | days a year with under 1 mm of rain, mean temperature above 40°F and maximum below 100°F | 120 days | 300 days |
+| Flow | 10 | signals and stop signs per km | 3 per km | 0.2 per km |
+
+- Quiet reach is scored for each ride length, then mixed 0.7 / 0.3.
+- The total is a weighted geometric mean with each component floored at 0.05.
+- Quiet reach is logarithmic because the tenth different ride adds less than the second.
+- The 60/40 climbing split gives a rollers-only place about 0.6, as the plan assumes.
+
+## From doors to a place
+
+- Doors are 30 random residential intersections inside the area's core, drawn with a fixed seed. Never the author's home.
+- A place's score is the median of its doors. The spread is reported with it.
+
+## Numbers for the plan's five tests
+
+| Test | Passes when |
+| --- | --- |
+| 1. Order | Woodside > Atlanta > San Fernando Valley in at least 90% of 1,000 runs. Each run multiplies every weight by a random 0.5 to 1.5 and draws the traffic level (low, middle, high), the quiet cut-off (1,000 to 3,000) and the detour limit (25% or 50%) |
+| 2. Reason | With default settings, median quiet reach is higher in Woodside and in Atlanta than in the valley |
+| 3. Roads | Connector definition A or B has higher balanced accuracy on the blind labels than OSM road class alone |
+| 4. Held out | Pasadena is within 0.10 of Atlanta. Portland is below Woodside and Atlanta, and is below Atlanta on climbing, flow and rideable days |
+| 5. Wealth or mapping | State scale. In milestone 1, only: deleting 20% of speed, lane and surface tags at random moves no place by more than 0.05 |
+
+Definition A calls a quiet road a connector if it isn't on a dead-end branch and is in the top quarter of its area's quiet roads for paths between points 2 to 15 km apart.
+
+## Known risk, recorded in advance
+
+Quiet reach counts kilometres of road, and dense suburbs have far more road per square km than the hills above Woodside. If the valley's side streets line up across its arterials, the valley could win on quiet reach and fail test 2. The model has only the busy-road limit, crossing cost and detour rule to prevent that. If it happens, it counts as a failure, not a reason to adjust the anchors.
+
+## Change log
+
+- 2026-12-21: first version, before any real data was downloaded.
