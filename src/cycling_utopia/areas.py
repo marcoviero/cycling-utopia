@@ -1,0 +1,64 @@
+"""The places in milestone 1, and the lock on the two that are held out."""
+
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).parents[2]
+RAW, INTERIM = ROOT / "data/raw", ROOT / "data/interim"
+FROZEN_TAG = "model-frozen"
+
+CORE_RADIUS_M = 4_000
+NETWORK_RADIUS_M = 40_000
+
+
+@dataclass(frozen=True)
+class Area:
+    name: str
+    lat: float
+    lon: float
+    osm: str  # Geofabrik extract
+    utm: int  # EPSG code of the local metric projection
+    ghsl_tile: str
+
+    def bbox(self, radius_m: float = NETWORK_RADIUS_M) -> tuple[float, float, float, float]:
+        """West, south, east, north in degrees."""
+        dlat = radius_m / 110_900
+        dlon = radius_m / (111_320 * np.cos(np.radians(self.lat)))
+        return self.lon - dlon, self.lat - dlat, self.lon + dlon, self.lat + dlat
+
+
+_BUILD = {
+    a.name: a
+    for a in [
+        Area("woodside", 37.445, -122.245, "california", 32610, "R5_C8"),
+        Area("atlanta", 33.775, -84.345, "georgia", 32616, "R5_C11"),
+        Area("san-fernando-valley", 34.195, -118.490, "california", 32611, "R5_C8"),
+    ]
+}
+HELD_OUT = ("pasadena", "portland")
+
+
+class HeldOutError(RuntimeError):
+    """Raised on any attempt to open a held-out place before the model is frozen."""
+
+
+def model_is_frozen() -> bool:
+    """True only on the tagged commit itself, with no uncommitted changes."""
+
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=False)
+
+    tag = git("rev-parse", f"{FROZEN_TAG}^{{commit}}")
+    head, changes = git("rev-parse", "HEAD"), git("status", "--porcelain")
+    return tag.returncode == 0 and tag.stdout == head.stdout and not changes.stdout.strip()
+
+
+def get_area(name: str) -> Area:
+    if name in HELD_OUT:
+        if not model_is_frozen():
+            raise HeldOutError(f"{name} is held out until the model is tagged {FROZEN_TAG}")
+        raise NotImplementedError(f"{name} is unlocked but has no definition yet")
+    return _BUILD[name]

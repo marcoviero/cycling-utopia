@@ -105,12 +105,13 @@ def shortcut_flow(network: Network, max_origins: int = 400, seed: int = 0) -> np
         if pull.sum() == 0:
             continue
         load = n_trips * pull / pull.sum()
-        # Walk from the farthest nodes inward, passing each node's load to its parent.
-        order = np.argsort(tree.cost)
-        order = order[(tree.arc[order] >= 0)]
-        for node in order[::-1]:
-            load[tree.parent[node]] += load[node]
-        np.add.at(flow, arcs.street[tree.arc[order]], load[order])
+        # Pass each node's load to its parent, one layer of the tree at a time, farthest first.
+        hops = tree.total(np.ones(len(length)))
+        reached = np.flatnonzero(tree.arc >= 0)
+        reached = reached[np.argsort(-hops[reached], kind="stable")]
+        for layer in np.split(reached, np.flatnonzero(np.diff(hops[reached])) + 1):
+            np.add.at(load, tree.parent[layer], load[layer])
+        np.add.at(flow, arcs.street[tree.arc[reached]], load[reached])
     # `flow` counts trips leaving home. Trips back are already in it, because each person's daily
     # total covers both directions.
     return flow
