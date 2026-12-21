@@ -1,0 +1,28 @@
+[project]
+name = "cycling-utopia"
+version = "0.1.0"
+description = "Finding the best road cycling places in the US (and eventually Europe) from open data"
+readme = "README.md"
+requires-python = ">=3.15"
+dependencies = [
+    "duckdb>=2.0.1",
+    "geopandas>=1.2.1",
+    "igraph>=1.0.0",
+    "osmnx>=2.2.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "ruff>=0.14.13",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

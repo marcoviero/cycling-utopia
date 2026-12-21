@@ -1,0 +1,56 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+.aws/
+
+# Data: large, separately licensed, or personal. Only documentation is tracked.
+/data/*
+!/data/README.md
+
+# Personal ride files reveal home location and habits. Never commit, wherever they are.
+*.fit
+*.fit.gz
+*.gpx
+*.gpx.gz
+*.tcx
+*.tcx.gz
+strava_export*/
+export_*.zip
+activities.csv
+
+# Bulky geospatial formats, wherever they are
+*.osm.pbf
+*.gpkg
+*.gdb/
+*.tif
+*.tiff
+*.parquet
+*.duckdb
+*.duckdb.wal
+*.pmtiles
+*.mbtiles
+
+# Models and generated output
+/models/
+/outputs/
+*.ckpt
+*.pt
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+.claude/settings.local.json
