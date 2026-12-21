@@ -51,7 +51,7 @@ Straight line between the two anchors, clipped to 0 to 1, except quiet reach.
 | 4. Held out | Pasadena is within 0.10 of Atlanta. Portland is below Woodside and Atlanta, and is below Atlanta on climbing, flow and rideable days |
 | 5. Wealth or mapping | State scale. In milestone 1, only: deleting 20% of speed, lane and surface tags at random moves no place by more than 0.05 |
 
-Definition A calls a quiet road a connector if it isn't on a dead-end branch and is in the top quarter of its area's quiet roads for paths between points 2 to 15 km apart.
+Definition A calls a quiet road a connector if it isn't on a dead-end branch and is in the top quarter of its area's quiet roads for paths between points 2 to 15 km apart. Those paths may use short busy links, with each busy metre counted as 5.
 
 ## Known risk, recorded in advance
 
@@ -60,3 +60,4 @@ Quiet reach counts kilometres of road, and dense suburbs have far more road per 
 ## Change log
 
 - 2026-12-21: first version, before any real data was downloaded.
+- 2026-12-21: definition A may use short busy links at 5 times their length, as the plan intended. Still no real data.
