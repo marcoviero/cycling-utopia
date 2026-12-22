@@ -38,7 +38,15 @@ class Builder:
         nodes["z"] = 0.0
         nodes["signal"] = nodes["all_way_stop"] = False
         # The same dull, flat, sunny land everywhere, so only the streets differ.
-        flat = {"rise": 0.0, "fall": 0.0, "canopy": 0.2, "natural": 0.0, "rideable_days": 300.0}
+        flat = {
+            "rise": 0.0,
+            "fall": 0.0,
+            "canopy": 0.2,
+            "natural": 0.0,
+            "paved_land": 0.0,
+            "hard_land": 0.0,
+            "rideable_days": 300.0,
+        }
         plain = {"stop_u": False, "stop_v": False, "is_road": True}
         return Network(nodes, pd.DataFrame(self.streets).assign(**flat, **plain))
 

@@ -49,6 +49,14 @@ def rides_score(values: list[float]) -> float:
     return values[0] * VARIETY[min(others, len(VARIETY) - 1)]
 
 
+MISERY_ALLOWED = 0.15
+
+
+def misery_factor(miserable_share):
+    """What a ride keeps of its score: all of it while no more than 15% of it is miserable."""
+    return 1 - np.maximum(miserable_share - MISERY_ALLOWED, 0)
+
+
 def total_scores(parts: Mapping[str, np.ndarray], weights: Mapping[str, float] = WEIGHTS):
     """Weighted geometric mean, so one weak component costs more than in an average."""
     if set(parts) != set(weights):

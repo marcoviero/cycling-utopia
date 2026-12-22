@@ -83,16 +83,36 @@ def add_population(network: Network, area: Area) -> None:
     s["urban"] = bilinear(density, row - 0.5, col - 0.5) > URBAN_PEOPLE_PER_KM2
 
 
-def add_terrain_and_land(network: Network, area: Area) -> None:
-    """Rise, fall, canopy and natural land for each street, and each node's elevation."""
-    s, folder = network.streets, RAW / area.name
+def street_points(network: Network):
+    """Points every 30 m along every street: x, y, street, first point and number of points."""
+    s = network.streets
     lines, length = s["geometry"].to_numpy(), s["length"].to_numpy(float)
     n_points = np.maximum(2, np.round(length / STEP_M).astype(int) + 1)
     street = np.repeat(np.arange(len(s)), n_points)
     first = np.concatenate([[0], np.cumsum(n_points)[:-1]])
     share = (np.arange(len(street)) - first[street]) / (n_points - 1)[street]
     points = shapely.line_interpolate_point(lines[street], share * length[street])
-    x, y = shapely.get_x(points), shapely.get_y(points)
+    return shapely.get_x(points), shapely.get_y(points), street, first, n_points
+
+
+def near_streets(network: Network, area: Area, layer: str, measure) -> np.ndarray:
+    """Mean of measure(land layer) within 100 m of each street."""
+    x, y, street, _, n_points = street_points(network)
+    with rasterio.open(RAW / area.name / f"{layer}.tif") as raster:
+        data = raster.read(1).astype("float32")
+        data[data == raster.nodata] = np.nan
+        crs, transform = raster.crs, raster.transform
+    near = disc_mean(np.where(np.isfinite(data), measure(data), np.nan), 100 / 30)
+    px, py = Transformer.from_crs(area.utm, crs, always_xy=True).transform(x, y)
+    col, row = ~transform * (np.asarray(px), np.asarray(py))
+    values = np.nan_to_num(bilinear(near, row - 0.5, col - 0.5))
+    return np.bincount(street, values, len(network.streets)) / n_points
+
+
+def add_terrain_and_land(network: Network, area: Area) -> None:
+    """Rise, fall, canopy and natural land for each street, and each node's elevation."""
+    s, folder = network.streets, RAW / area.name
+    x, y, _, first, n_points = street_points(network)
 
     z = sample(folder / "elevation.tif", x, y, area.utm)
     z = np.where(np.isfinite(z), z, 0.0)
@@ -114,21 +134,15 @@ def add_terrain_and_land(network: Network, area: Area) -> None:
     network.nodes["z"] = node_z
     s["rise"], s["fall"] = rise, fall
 
-    for name in ("canopy", "natural"):
-        file = folder / ("canopy.tif" if name == "canopy" else "land_cover.tif")
-        with rasterio.open(file) as raster:
-            data = raster.read(1).astype("float32")
-            data[data == raster.nodata] = np.nan
-            crs, transform = raster.crs, raster.transform
-        if name == "canopy":
-            data /= 100
-        else:
-            data = np.where(np.isfinite(data), np.isin(data, NATURAL), np.nan)
-        near = disc_mean(data, 100 / 30)
-        px, py = Transformer.from_crs(area.utm, crs, always_xy=True).transform(x, y)
-        col, row = ~transform * (np.asarray(px), np.asarray(py))
-        values = np.nan_to_num(bilinear(near, row - 0.5, col - 0.5))
-        s[name] = np.bincount(street, values, len(s)) / n_points
+    s["canopy"] = near_streets(network, area, "canopy", lambda percent: percent / 100)
+    s["natural"] = near_streets(network, area, "land_cover", lambda c: np.isin(c, NATURAL))
+
+
+def add_built_up(network: Network, area: Area) -> None:
+    """Share of nearby land that is at least 50% (paved) or at least 80% (hard) built over."""
+    s = network.streets
+    s["paved_land"] = near_streets(network, area, "land_cover", lambda c: np.isin(c, (23, 24)))
+    s["hard_land"] = near_streets(network, area, "land_cover", lambda c: c == 24)
 
 
 def add_weather(network: Network, area: Area) -> None:

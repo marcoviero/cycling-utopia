@@ -16,6 +16,7 @@ import pandas as pd
 
 from cycling_utopia.areas import CORE_RADIUS_M, INTERIM, ROOT, Area, get_area
 from cycling_utopia.components import (
+    add_built_up,
     add_population,
     add_terrain_and_land,
     add_weather,
@@ -96,6 +97,8 @@ def build(area: Area) -> pd.DataFrame:
     print(area.name)
     log: dict = {}
     network = measured_network(area, log)
+    with timed(log, "built-up land"):
+        add_built_up(network, area)
     with timed(log, "traffic counts"):
         use_counts(network, hpms_traffic(network, area))
     to_metres = Transformer.from_crs(4326, area.utm, always_xy=True)

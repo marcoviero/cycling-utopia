@@ -109,3 +109,18 @@ def test_expected_stops():
 def test_measures_have_no_gaps():
     assert np.isfinite(finder_for(quiet_mesh()).measures).all()
     assert finder_for(quiet_mesh()).measures.shape[1] == len(MEASURES)
+
+
+def test_bleak_surroundings_make_a_street_miserable_and_ugly():
+    network = quiet_mesh()
+    s = network.streets
+    s.loc[0, ["paved_land", "canopy"]] = [0.9, 0.05]  # bleak
+    s.loc[1, ["paved_land", "canopy"]] = [0.9, 0.30]  # built up but leafy
+    s.loc[2, ["hard_land", "canopy"]] = [0.5, 0.50]  # half of it parking lots
+    s.loc[[0, 1, 2], "highway"] = "residential"
+    finder = finder_for(network)
+    column = dict(zip(MEASURES, finder.measures.T, strict=True))
+    arc = [int(np.flatnonzero(finder.riding.arcs.street == k)[0]) for k in range(3)]
+    share = column["misery"][arc] / column["length"][arc]
+    assert share.tolist() == [1, 0, 0]
+    assert (column["scenery"][arc] / column["length"][arc])[2] == pytest.approx(0.5)

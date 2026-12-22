@@ -20,8 +20,11 @@ SHARES = np.array([score.RIDE_MIX[ride] for ride in RIDES])
 NAMES = list(score.WEIGHTS)
 
 
-def saved_parts(place: str, level: str) -> np.ndarray:
-    """Log component scores by door, ride length, rank and component. NaN where no ride exists."""
+def saved_parts(place: str, level: str) -> tuple[np.ndarray, np.ndarray]:
+    """By door, ride length and rank: log component scores, and what the misery penalty leaves.
+
+    NaN where no ride exists.
+    """
     rides = pd.read_parquet(PROCESSED / f"{place}-rides.parquet")
     doors = {
         d: i for i, d in enumerate(pd.read_parquet(PROCESSED / f"{place}.parquet").door.unique())
@@ -30,11 +33,14 @@ def saved_parts(place: str, level: str) -> np.ndarray:
     parts = np.full((N_DOORS, len(RIDES), N_RIDES, len(NAMES)), np.nan)
     at = rides["door"].map(doors), rides["ride_m"].map(RIDES.index), rides["rank"] - 1
     parts[at] = rides[NAMES].to_numpy()
-    return np.log(np.maximum(parts, score.FLOOR))
+    kept = np.zeros(parts.shape[:3])
+    kept[at] = score.misery_factor(rides["miserable_share"].to_numpy())
+    return np.log(np.maximum(parts, score.FLOOR)), kept
 
 
-def place_score(parts: np.ndarray, weights: np.ndarray) -> float:
-    values = np.nan_to_num(np.exp(parts @ (weights / weights.sum())), nan=0.0)
+def place_score(saved: tuple[np.ndarray, np.ndarray], weights: np.ndarray) -> float:
+    parts, kept = saved
+    values = np.nan_to_num(np.exp(parts @ (weights / weights.sum())), nan=0.0) * kept
     values = -np.sort(-values, axis=2)
     others = (values[:, :, 1:] >= score.WORTH_RIDING).sum(axis=2)
     return float(np.median((values[:, :, 0] * np.array(score.VARIETY)[others]) @ SHARES))

@@ -23,7 +23,7 @@ CLIMB_GRADE, CLIMB_DIP_M = 0.03, 10
 
 # Ways to look for routes: how strongly to avoid dull roads, and the extra cost of a busy metre.
 SEARCHES = ((None, 2), (0, 2), (0, 20), (3, 2), (3, 20), (10, 20))
-MEASURES = ("length", "effort", "busy", "rise", "scenery", "days", "stops", "natural")
+MEASURES = ("length", "effort", "busy", "rise", "scenery", "days", "stops", "natural", "misery")
 
 # OSM classes from small to big, for working out who has to stop.
 RANK = {
@@ -83,7 +83,11 @@ def arc_measures(riding: RidingNetwork) -> np.ndarray:
     ) * (riding.usable[street] & (riding.busiest_at[arcs.tail] > riding.busy_min))
     forward = s["u"].to_numpy()[street] == arcs.tail
     rise, fall = s["rise"].to_numpy(float)[street], s["fall"].to_numpy(float)[street]
-    scenery = score.scenery_score(s["canopy"].to_numpy(float), s["natural"].to_numpy(float))
+    canopy = s["canopy"].to_numpy(float)
+    scenery = score.scenery_score(canopy, s["natural"].to_numpy(float))
+    scenery = scenery * (1 - s["hard_land"].to_numpy(float))
+    bleak = (s["paved_land"].to_numpy(float) >= 0.5) & (canopy < 0.15)
+    miserable = bleak | (riding.effort > 1)  # effort rises above 1 at 5,000 cars a day
     columns = {
         "length": length,
         "effort": length * riding.effort[street] + crossing,
@@ -93,6 +97,7 @@ def arc_measures(riding: RidingNetwork) -> np.ndarray:
         "days": length * s["rideable_days"].to_numpy(float)[street],
         "stops": expected_stops(riding),
         "natural": length * (s["natural"].to_numpy(float)[street] > 0.5),  # reported, not scored
+        "misery": length * miserable[street],
     }
     return np.column_stack([columns[name] for name in MEASURES])
 
@@ -107,6 +112,12 @@ def ride_scores(totals: dict[str, np.ndarray], biggest_climb) -> dict[str, np.nd
         "rideable_days": score.rideable_days_score(totals["days"] / metres),
         "flow": score.flow_score(totals["stops"] / metres * 1000),
     }
+
+
+def ride_values(totals: dict[str, np.ndarray], parts: dict, weights: dict):
+    """One number per ride: its components combined, less the penalty for miserable stretches."""
+    share = totals["misery"] / np.maximum(totals["length"], 1)
+    return score.total_scores(parts, weights) * score.misery_factor(share)
 
 
 def biggest_climb(z: np.ndarray, length: np.ndarray) -> float:
@@ -145,7 +156,7 @@ class RideFinder:
         # Judge each arc alone, spreading its stop over 300 m so short streets aren't ruled out.
         alone = column | {"stops": column["stops"] * length / np.maximum(length, 300)}
         slope = np.where(length > 30, column["rise"] / np.maximum(length, 1) * 1000, 0)
-        appeal = score.total_scores(ride_scores(alone, slope * 4), weights)
+        appeal = ride_values(alone, ride_scores(alone, slope * 4), weights)
         self.costs = []
         for dullness, busy in SEARCHES:
             cost = (
@@ -185,8 +196,9 @@ class RideFinder:
                     & (total["busy"] <= self.riding.rules.busy_budget_m)
                 )
                 if len(ok):
-                    parts = ride_scores({k: v[ok] for k, v in total.items()}, climb_guess[ok])
-                    value = score.total_scores(parts, self.weights)
+                    total = {k: v[ok] for k, v in total.items()}
+                    parts = ride_scores(total, climb_guess[ok])
+                    value = ride_values(total, parts, self.weights)
                     found.append(pd.DataFrame({"at": near[ok], "i": i, "j": j, "value": value}))
         if not found:
             return []
@@ -223,11 +235,12 @@ class RideFinder:
             "stops_per_km": totals["stops"] / km,
             "days": totals["days"] / totals["length"],
             "busy_m": totals["busy"],
+            "miserable_share": totals["misery"] / totals["length"],
             "natural_share": totals["natural"] / totals["length"],
             "farthest_km": np.hypot(*(self.xy[arcs.head[path]] - self.xy[turn_door]).T).max()
             / 1000,
         }
-        return Ride(path, parts, raw, score.total_score(parts, self.weights))
+        return Ride(path, parts, raw, float(ride_values(totals, parts, self.weights)))
 
 
 def pick_different(rides: list[Ride], riding: RidingNetwork) -> list[Ride]:

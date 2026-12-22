@@ -3,6 +3,7 @@ import pytest
 from cycling_utopia.score import (
     WEIGHTS,
     climbing_score,
+    misery_factor,
     quiet_riding_score,
     rides_score,
     scenery_score,
@@ -46,3 +47,9 @@ def test_poor_extra_rides_have_no_effect():
     assert rides_score([0.9, 0.8]) == pytest.approx(0.9 * 0.95)
     assert rides_score([0.9, 0.8, 0.7]) == pytest.approx(0.9)
     assert rides_score([]) == 0
+
+
+def test_misery():
+    assert misery_factor(0.15) == 1
+    assert misery_factor(0.55) == pytest.approx(0.6)
+    assert misery_factor(1.0) == pytest.approx(0.15)
