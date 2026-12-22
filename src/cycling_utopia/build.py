@@ -19,12 +19,11 @@ from cycling_utopia.components import (
     add_population,
     add_terrain_and_land,
     add_weather,
-    find_climbs,
-    measure_door,
 )
 from cycling_utopia.connectors import RideRules, RidingNetwork
 from cycling_utopia.network import Network
 from cycling_utopia.osm import load_network
+from cycling_utopia.rides import RideFinder, measure_door
 from cycling_utopia.traffic import LEVELS, estimate_traffic
 
 PROCESSED = ROOT / "data/processed"
@@ -49,7 +48,7 @@ def measured_network(area: Area, log: dict) -> Network:
     if streets_file.exists():
         extra = pd.read_parquet(streets_file)
         network.streets[extra.columns] = extra
-        network.nodes = pd.read_parquet(nodes_file)
+        network.nodes[["population", "z"]] = pd.read_parquet(nodes_file)[["population", "z"]]
         return network
     before = set(network.streets.columns) - {"urban"}
     with timed(log, "population"):
@@ -82,8 +81,8 @@ def pick_doors(network: Network, n: int = N_DOORS, seed: int = SEED) -> np.ndarr
 
 def score_level(network: Network, doors: np.ndarray, level: str, rules: RideRules) -> pd.DataFrame:
     riding = RidingNetwork(network, network.streets[f"cars_{level}"].to_numpy(), rules)
-    climbs = find_climbs(riding)
-    rows = [{"door": int(d), "traffic": level, **measure_door(riding, climbs, d)} for d in doors]
+    finder = RideFinder(riding)
+    rows = [{"door": int(d), "traffic": level, **measure_door(finder, d)} for d in doors]
     return pd.DataFrame(rows)
 
 

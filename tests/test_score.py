@@ -1,10 +1,9 @@
 import pytest
 
 from cycling_utopia.score import (
-    RIDE_MIX,
     WEIGHTS,
     climbing_score,
-    quiet_reach_score,
+    quiet_riding_score,
     scenery_score,
     total_score,
 )
@@ -23,7 +22,7 @@ def test_losses_quoted_in_the_plan(climbing, loss):
 
 
 def test_zero_is_floored_not_fatal():
-    assert 0 < total_score(PERFECT | {"quiet_reach": 0.0}) < 0.3
+    assert 0 < total_score(PERFECT | {"quiet_riding": 0.0}) < 0.3
 
 
 def test_missing_values_are_an_error():
@@ -37,5 +36,5 @@ def test_anchors():
     assert climbing_score(12, 0) == pytest.approx(0.6)  # rollers only
     assert climbing_score(20, 1_000) == 1  # nothing extra for Alpine climbs
     assert scenery_score(0.0, 0.8) == 1  # open coast needs no trees
-    assert quiet_reach_score({ride: ride for ride in RIDE_MIX}) == pytest.approx(1 / 3)
-    assert quiet_reach_score({ride: 3 * ride for ride in RIDE_MIX}) == pytest.approx(1)
+    assert quiet_riding_score(0.5) == 0
+    assert quiet_riding_score(1.0) == 1

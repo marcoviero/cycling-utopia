@@ -84,19 +84,23 @@ class Tree:
     arc: np.ndarray
 
     def total(self, arc_values: np.ndarray) -> np.ndarray:
-        """Sum a per-arc value along the path to every node (inf where unreachable)."""
+        """Sum per-arc values along the path to every node (inf where unreachable).
+
+        arc_values may have several columns, which are summed separately.
+        """
         reached = np.flatnonzero(np.isfinite(self.cost))
         place = np.zeros(len(self.cost), dtype=int)
         place[reached] = np.arange(len(reached))
         arc, here = self.arc[reached], np.arange(len(reached))
         has_parent = arc >= 0
-        total = np.where(has_parent, arc_values[arc], 0.0)
+        total = arc_values[arc].astype(float)
+        total[~has_parent] = 0
         ancestor = np.where(has_parent, place[np.maximum(self.parent[reached], 0)], here)
         # Pointer doubling: each pass doubles how far up the tree a node has summed.
         while (ancestor != ancestor[ancestor]).any():
             total = total + total[ancestor]
             ancestor = ancestor[ancestor]
-        result = np.full(len(self.cost), np.inf)
+        result = np.full((len(self.cost), *arc_values.shape[1:]), np.inf)
         result[reached] = total
         return result
 

@@ -35,7 +35,12 @@ class Builder:
     def build(self):
         nodes = pd.DataFrame(self.points, columns=["x", "y"])
         nodes["population"] = self.people
-        return Network(nodes, pd.DataFrame(self.streets))
+        nodes["z"] = 0.0
+        nodes["signal"] = nodes["all_way_stop"] = False
+        # The same dull, flat, sunny land everywhere, so only the streets differ.
+        flat = {"rise": 0.0, "fall": 0.0, "canopy": 0.2, "natural": 0.0, "rideable_days": 300.0}
+        plain = {"stop_u": False, "stop_v": False, "is_road": True}
+        return Network(nodes, pd.DataFrame(self.streets).assign(**flat, **plain))
 
 
 def lattice(b, x0, y0, x1, y1, step, highway=lambda axis, position: "residential", **tags):

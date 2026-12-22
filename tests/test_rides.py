@@ -1,0 +1,110 @@
+"""Every ride must be one a person could follow, and measured correctly."""
+
+import numpy as np
+import pytest
+from synthetic import Builder, central_door, quiet_mesh
+
+from cycling_utopia.connectors import RidingNetwork
+from cycling_utopia.rides import (
+    CLIMB_DIP_M,
+    CLIMB_GRADE,
+    MEASURES,
+    SHORTEST_RIDE,
+    RideFinder,
+    biggest_climb,
+    expected_stops,
+)
+from cycling_utopia.traffic import table_traffic
+
+
+def finder_for(network):
+    return RideFinder(RidingNetwork(network, table_traffic(network.streets)["middle"].to_numpy()))
+
+
+def test_rides_are_real_and_different():
+    network = quiet_mesh()
+    rng = np.random.default_rng(0)
+    network.nodes["z"] = z = rng.uniform(0, 60, network.n_nodes)
+    change = z[network.streets["v"]] - z[network.streets["u"]]
+    network.streets["rise"], network.streets["fall"] = np.maximum(change, 0), np.maximum(-change, 0)
+    # A third of streets are one-way, so the way home often differs from the way out.
+    network.streets["oneway"] = rng.random(len(network.streets)) < 0.3
+    network.streets["natural"] = rng.random(len(network.streets))
+    finder, door = finder_for(network), central_door(network)
+    riding = finder.riding
+    rides = finder.best_rides(door, 33_000)
+    assert len(rides) == 3
+    seen = set()
+    for ride in rides:
+        tail, head = riding.arcs.tail[ride.arcs], riding.arcs.head[ride.arcs]
+        assert tail[0] == door and head[-1] == door
+        assert (head[:-1] == tail[1:]).all()  # no gaps
+        streets = riding.arcs.street[ride.arcs]
+        wrong_way = network.streets["u"].to_numpy()[streets] != tail
+        assert not (network.streets["oneway"].to_numpy()[streets] & wrong_way).any()
+        assert SHORTEST_RIDE * 33_000 <= riding.length[streets].sum() <= 33_000
+        assert riding.length[streets][riding.busy[streets]].sum() <= riding.rules.busy_budget_m
+        climbed = np.maximum(z[head] - z[tail], 0).sum()
+        assert ride.raw["climb_per_km"] * ride.raw["ride_km"] == pytest.approx(climbed)
+        shared = sum(riding.length[s] for s in streets if s in seen)
+        assert shared <= 0.5 * riding.length[streets].sum()
+        seen |= set(streets)
+
+
+def test_biggest_climb_examples():
+    km = np.full(4, 1_000.0)
+    assert biggest_climb(np.array([0, 50, 100, 150, 200.0]), km) == 200
+    assert biggest_climb(np.array([200, 150, 100, 50, 0.0]), km) == 0
+    assert biggest_climb(np.array([0, 100, 95, 200, 200.0]), km) == 200  # a 5 m dip is fine
+    assert biggest_climb(np.array([0, 100, 60, 160, 160.0]), km) == 100  # 40 m breaks it in two
+    assert biggest_climb(np.array([0, 10, 20, 30, 40.0]), km) == 0  # 1% is too gentle
+    assert biggest_climb(np.array([0, 10, 20, 120, 220.0]), np.array([5e3, 5e3, 1e3, 1e3])) == 210
+
+
+def test_biggest_climb_matches_brute_force():
+    rng = np.random.default_rng(1)
+    for _ in range(300):
+        z = np.cumsum(rng.normal(2, 12, 25))
+        length = rng.uniform(50, 800, 24)
+        along = np.concatenate([[0], np.cumsum(length)])
+        best = 0.0
+        for a in range(25):
+            for b in range(a + 1, 25):
+                part = z[a : b + 1]
+                dip = (np.maximum.accumulate(part) - part).max()
+                steep = z[b] - z[a] >= CLIMB_GRADE * (along[b] - along[a])
+                if dip <= CLIMB_DIP_M and part.min() == z[a] and steep:
+                    best = max(best, z[b] - z[a])
+        assert biggest_climb(z, length) == pytest.approx(best)
+
+
+def crossroads(side="residential", **node_tags):
+    """An east-west side street crossing a north-south road, with a T at its far end."""
+    b = Builder()
+    b.line([(-500, 0), (0, 0), (500, 0)], side)
+    b.line([(0, -500), (0, 0), (0, 500)], "secondary")
+    b.line([(500, -500), (500, 0), (500, 500)], side)
+    network = b.build()
+    for name, value in node_tags.items():
+        network.nodes.loc[b.node(0, 0), name] = value
+    riding = finder_for(network).riding
+    stops = expected_stops(riding)
+    at = {
+        (b.points[t], b.points[h]): s for t, h, s in zip(riding.arcs.tail, riding.arcs.head, stops)
+    }
+    return lambda *way: at[tuple((float(x), float(y)) for x, y in way)]
+
+
+def test_expected_stops():
+    stops = crossroads()
+    assert stops((-500, 0), (0, 0)) == 1  # side street meets a bigger road
+    assert stops((0, -500), (0, 0)) == 0  # the bigger road doesn't stop
+    assert stops((0, 0), (500, 0)) == 0.25  # three equal streets
+    assert crossroads("secondary")((-500, 0), (0, 0)) == 0.5  # four equal roads
+    assert crossroads(signal=True)((0, -500), (0, 0)) == 1
+    assert crossroads(all_way_stop=True)((0, -500), (0, 0)) == 1
+
+
+def test_measures_have_no_gaps():
+    assert np.isfinite(finder_for(quiet_mesh()).measures).all()
+    assert finder_for(quiet_mesh()).measures.shape[1] == len(MEASURES)
