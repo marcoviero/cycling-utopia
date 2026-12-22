@@ -149,6 +149,20 @@ Written **after** seeing scores for Woodside, the valley and Atlanta. All three 
 - This rests on one rider and two roads. The published figure covers only 38% of Kings Mountain Road, and the rest may be quieter.
 - The rules before this change are the git tag `locked-for-atlanta`.
 
+## Version 6: ugly and miserable stretches count
+
+Written **after** seeing version 5 scores for all three build places, at the author's request. The aim is the valley, which scored 0.51 against 3 out of 10 or lower. Pasadena and Portland stay locked and are the only remaining test. The rules before this change are the git tag `scoring-v5`.
+
+- **Ugly surroundings.** A street's scenery score is multiplied by one minus the share of land within 100 m that is high-intensity developed (NLCD class 24, at least 80% paved or built): strip malls, parking lots, industry.
+- **Miserable km.** A km is miserable if either is true:
+  - at least half the land within 100 m is medium or high-intensity developed (NLCD 23 or 24, at least 50% paved or built) and tree canopy there is under 15%
+  - the traffic the rider feels is over 5,000 cars a day
+- **Penalty.** The first 15% of a ride may be miserable at no cost, since getting out of town is normal. Beyond that, the ride's score is multiplied by one minus the excess share. A ride that is 55% miserable keeps 60% of its score.
+- The penalty applies to each ride, on top of the components, and affects which rides are chosen.
+- The 100 m, 15% and 50% limits are judgments, chosen before looking at how much of any ride they would mark. Paved land isn't always ugly: a handsome old downtown will be marked too.
+
+**Prediction, before running:** the valley falls below 0.40, Woodside stays above 0.80, and Atlanta moves by less than 0.05.
+
 ## Change log
 
 - 2026-12-21: first version, before any real data was downloaded.
@@ -171,3 +185,4 @@ Written **after** seeing scores for Woodside, the valley and Atlanta. All three 
 - 2026-12-21, **after seeing Atlanta**: version 5, described above.
 - 2026-12-21: fixed the held-out Portland area before anything there was scored: the same 4 km core, centred on 45.540, -122.630, in Northeast Portland. The place stays locked.
 - 2026-12-21: version 5 results, middle (low, high): Woodside 0.90 (0.91, 0.70), Atlanta 0.69 (0.77, 0.61), San Fernando Valley 0.51 (0.59, 0.43). The full order now holds in all 1,000 runs of test 1, with the same limits as before. This is not independent evidence, because the rule was changed after seeing all three places. The valley moved further from the author's 3 out of 10 or lower.
+- 2026-12-21, **after seeing version 5 scores**: version 6, described above.
