@@ -140,3 +140,4 @@ Written **after** seeing version 3 scores for Woodside and the valley, at the au
 - 2026-12-21: version 3 results, middle traffic (low, high): Woodside 0.77 (0.88, 0.56), San Fernando Valley 0.39 (0.56, 0.25). The valley fell for the author's reasons: quiet riding 0.43, scenery 0.13, flow 0.20. The prediction that Woodside would stay above 0.85 was wrong. Atlanta not run.
 - 2026-12-21, **after seeing version 3 scores**: version 4, described above.
 - 2026-12-21: version 4 results, middle traffic (low, high): Woodside 0.83 (0.90, 0.56), San Fernando Valley 0.38 (0.55, 0.27). Valley doors nearer the southern hills score higher (correlation of score with distance north: -0.65). Atlanta not run.
+- 2026-12-21: fixed the held-out Pasadena area before anything there was scored: the same 4 km core, centred on 34.175, -118.150, which covers Pasadena's northwest side and Altadena. The place stays locked. Portland's centre is still to be chosen.
