@@ -111,23 +111,40 @@ def elevation(area: Area) -> Path:
 
 
 def land(area: Area, layer: str, name: str) -> Path:
+    """One NLCD layer, fetched in quarters because the server times out on large images."""
     path = RAW / area.name / f"{name}.tif"
+    if path.exists():
+        return path
     box = transform_bounds("EPSG:4326", "EPSG:5070", *area.bbox())
-    west, south = (np.floor(v / 30) * 30 for v in box[:2])
-    east, north = (np.ceil(v / 30) * 30 for v in box[2:])
-    query = {
-        "service": "WCS", "version": "1.0.0", "request": "GetCoverage", "format": "geotiff",
-        "coverage": f"mrlc_{layer}_conus_year_data:{layer}_conus_year_data", "crs": "EPSG:5070",
-        "bbox": f"{west:.0f},{south:.0f},{east:.0f},{north:.0f}",
-        "width": round((east - west) / 30), "height": round((north - south) / 30),
-        "time": f"{LAND_YEAR}-01-01T00:00:00.000Z",
-    }  # fmt: skip
-    fetch(MRLC + urlencode(query), path)
-    try:
-        rasterio.open(path).close()
-    except rasterio.errors.RasterioIOError:
-        path.rename(path.with_suffix(".error.xml"))  # the server reports errors as XML with 200
-        raise
+    west, south = (int(np.floor(v / 30) * 30) for v in box[:2])
+    east, north = (int(np.ceil(v / 30) * 30) for v in box[2:])
+    middle_x = west + (east - west) // 60 * 30
+    middle_y = south + (north - south) // 60 * 30
+
+    def quarter(k: int) -> Path:
+        x0, x1 = ((west, middle_x), (middle_x, east))[k % 2]
+        y0, y1 = ((south, middle_y), (middle_y, north))[k // 2]
+        query = {
+            "service": "WCS", "version": "1.0.0", "request": "GetCoverage", "format": "geotiff",
+            "coverage": f"mrlc_{layer}_conus_year_data:{layer}_conus_year_data",
+            "crs": "EPSG:5070", "bbox": f"{x0},{y0},{x1},{y1}",
+            "width": (x1 - x0) // 30, "height": (y1 - y0) // 30,
+            "time": f"{LAND_YEAR}-01-01T00:00:00.000Z",
+        }  # fmt: skip
+        part = fetch(MRLC + urlencode(query), path.with_name(f"{name}.{k}.tif"))
+        try:
+            rasterio.open(part).close()
+        except rasterio.errors.RasterioIOError:
+            part.rename(part.with_suffix(".error.xml"))  # errors arrive as XML with status 200
+            raise
+        return part
+
+    with ThreadPoolExecutor(4) as pool:
+        parts = list(pool.map(quarter, range(4)))
+    merge(parts, dst_path=path.with_suffix(".part.tif"), dst_kwds={"driver": "GTiff"})
+    path.with_suffix(".part.tif").rename(path)
+    for part in parts:
+        part.unlink()
     return path
 
 
