@@ -128,6 +128,17 @@ Written **after** seeing version 3 scores for Woodside and the valley, at the au
 - Component scores shown for a place are those of the best rides.
 - Finding the rides, the components, anchors and weights are unchanged.
 
+## Traffic from published figures
+
+Written **after** seeing version 4 scores for Woodside and the valley. The reason is accuracy, tested against independent counts, not the scores.
+
+- Where a road has a daily traffic figure in the national HPMS 2024 layer, that figure replaces the estimate. Elsewhere the table and car-shortcut estimate stay as they were.
+- HPMS local streets (functional system 7) are ignored, because states fill them with defaults: half of the roughly 99,000 around Atlanta say exactly 2,250.
+- Against 1,848 City of Los Angeles counts from 2013 to 2016, HPMS has a median ratio of 0.94 and a typical error of 1.6 times. The old estimates' typical error at the same sites was 1.8 times. Low and high readings are the figure divided and multiplied by 1.6.
+- Each side of a divided or one-way road gets half of the two-way traffic. Before, both sides got all of it, so crossing one divided road was charged as two full crossings.
+- On 446 Los Angeles residential streets with no HPMS figure, the median count was about 1,200 cars a day against an estimate of 500. The table is unchanged, because cities tend to count streets with a problem and some counts are filed under the wrong street. Quiet streets may still be busier than the model thinks.
+- Nothing was fitted to the counts, so no sites had to be held back.
+
 ## Change log
 
 - 2026-12-21: first version, before any real data was downloaded.
@@ -141,3 +152,4 @@ Written **after** seeing version 3 scores for Woodside and the valley, at the au
 - 2026-12-21, **after seeing version 3 scores**: version 4, described above.
 - 2026-12-21: version 4 results, middle traffic (low, high): Woodside 0.83 (0.90, 0.56), San Fernando Valley 0.38 (0.55, 0.27). Valley doors nearer the southern hills score higher (correlation of score with distance north: -0.65). Atlanta not run.
 - 2026-12-21: fixed the held-out Pasadena area before anything there was scored: the same 4 km core, centred on 34.175, -118.150, which covers Pasadena's northwest side and Altadena. The place stays locked. Portland's centre is still to be chosen.
+- 2026-12-21, **after seeing version 4 scores**: published traffic figures replace estimates where they exist.

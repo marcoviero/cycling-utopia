@@ -21,6 +21,7 @@ from cycling_utopia.components import (
     add_weather,
 )
 from cycling_utopia.connectors import RideRules, RidingNetwork
+from cycling_utopia.counts import hpms_traffic, use_counts
 from cycling_utopia.network import Network
 from cycling_utopia.osm import load_network
 from cycling_utopia.rides import RideFinder, rides_from, score_doors
@@ -95,6 +96,8 @@ def build(area: Area) -> pd.DataFrame:
     print(area.name)
     log: dict = {}
     network = measured_network(area, log)
+    with timed(log, "traffic counts"):
+        use_counts(network, hpms_traffic(network, area))
     to_metres = Transformer.from_crs(4326, area.utm, always_xy=True)
     network.nodes.attrs["centre"] = to_metres.transform(area.lon, area.lat)
     doors = pick_doors(network)

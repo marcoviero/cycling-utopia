@@ -4,6 +4,7 @@ Run: uv run python -m cycling_utopia.download woodside
 """
 
 import hashlib
+import json
 import re
 import ssl
 import sys
@@ -15,7 +16,9 @@ from urllib.request import urlopen
 
 import certifi
 import numpy as np
+import pandas as pd
 import rasterio
+import shapely
 from rasterio.merge import merge
 from rasterio.warp import transform_bounds
 
@@ -31,6 +34,11 @@ GHSL = (
     "https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_POP_GLOBE_R2023A/"
     "GHS_POP_E2020_GLOBE_R2023A_54009_100/V1-0/tiles/GHS_POP_E2020_GLOBE_R2023A_54009_100_V1_0_{}.zip"
 )
+HPMS = (
+    "https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/"
+    "HPMS_National_2024_FullJoin_FHWA/FeatureServer/0/query?"
+)
+HPMS_FIELDS = ("OBJECTID", "F_SYSTEM", "FACILITY_TYPE", "AADT", "THROUGH_LANES", "URBAN_ID")
 GRIDMET = (
     "http://thredds.northwestknowledge.net:8080/thredds/dodsC/agg_met_{}_1979_CurrentYear_CONUS.nc"
 )
@@ -166,12 +174,52 @@ def weather(area: Area, variable: str) -> Path:
     return path
 
 
+def traffic_counts(area: Area) -> Path:
+    """Roads with a daily traffic figure in the national HPMS layer."""
+    path = RAW / area.name / "hpms.parquet"
+    if path.exists():
+        return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    base = {
+        "where": "AADT > 0", "geometry": ",".join(f"{v:.4f}" for v in area.bbox()),
+        "geometryType": "esriGeometryEnvelope", "inSR": 4326, "outSR": 4326,
+    }  # fmt: skip
+
+    def ask(**extra):
+        url = HPMS + urlencode(base | extra)
+        with urlopen(url, timeout=60, context=CERTIFICATES) as response:
+            answer = json.load(response)
+        if "error" in answer:
+            raise OSError(answer["error"])
+        return answer
+
+    total = ask(returnCountOnly="true", f="json")["count"]
+    page = 2_000
+
+    def one_page(start):
+        return ask(
+            outFields=",".join(HPMS_FIELDS), orderByFields="OBJECTID", resultOffset=start,
+            resultRecordCount=page, geometryPrecision=6, f="geojson",
+        )["features"]  # fmt: skip
+
+    with ThreadPoolExecutor(4) as pool:
+        features = [f for part in pool.map(one_page, range(0, total, page)) for f in part]
+    if len(features) != total:
+        raise OSError(f"HPMS returned {len(features)} of {total} roads")
+    features = [f for f in features if f["geometry"]]
+    table = pd.DataFrame([f["properties"] for f in features])
+    table["geometry"] = [shapely.to_wkb(shapely.geometry.shape(f["geometry"])) for f in features]
+    table.to_parquet(path)
+    return path
+
+
 def download(area: Area, with_roads: bool = True) -> None:
     jobs = [
         (elevation, area),
         (land, area, "NLCD-Tree-Canopy-Native", "canopy"),
         (land, area, "Land-Cover-Native", "land_cover"),
         (population, area),
+        (traffic_counts, area),
         *((weather, area, variable) for variable in GRIDMET_VARIABLES),
     ]
     if with_roads:

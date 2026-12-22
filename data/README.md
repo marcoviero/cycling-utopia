@@ -21,3 +21,6 @@ All fetched 2026-12-21. `uv run python -m cycling_utopia.download <area>` fetche
 | [GHSL](https://human-settlement.emergency.copernicus.eu/) | Population 2020, 100 m, R2023A, tile R5_C8 | Reuse with credit |
 | [gridMET](https://www.climatologylab.org/gridmet.html) | Daily rain and temperature, 2016 to 2025, 4 km, window only | CC0 |
 | [Caltrans](https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHhighway/Traffic_AADT/FeatureServer) | Traffic counts, state highways only, around Woodside. Fetched by hand | Terms not checked yet |
+| [FHWA HPMS 2024](https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/HPMS_National_2024_FullJoin_FHWA/FeatureServer) | Daily traffic by road, window only. Published by a US DOT account | No license stated on the layer; terms not confirmed |
+| [City of Los Angeles](https://data.lacity.org/d/94wu-3ps3) | Street counts, mostly 2013 to 2016, used only as a check. Fetched by hand | CC0 |
+| [Geofabrik](https://download.geofabrik.de/north-america/us/georgia.html) | OpenStreetMap, Georgia, checksum verified | ODbL, as above |
