@@ -26,6 +26,7 @@ BIKES_ALLOWED = {"yes", "designated", "permissive"}
 KEPT_TAGS = (
     "highway", "surface", "access", "vehicle", "motor_vehicle", "bicycle", "oneway",
     "oneway:bicycle", "junction", "service", "lanes", "maxspeed", "bridge", "tunnel", "name", "area",
+    "cycleway", "cycleway:both", "cycleway:right", "cycleway:left", "shoulder",
 )  # fmt: skip
 
 
@@ -72,6 +73,9 @@ def interpret(ways: pd.DataFrame) -> pd.DataFrame:
         {"private", "no"}
     )
     motorway = kind.isin({"motorway", "motorway_link"})
+    bike_space = w["shoulder"].isin({"yes", "both", "right"})
+    for side in ("cycleway", "cycleway:both", "cycleway:right", "cycleway:left"):
+        bike_space |= w[side].isin({"lane", "track", "shoulder"})
     speed = first_number(w["maxspeed"])
     kph = w["maxspeed"].notna() & ~w["maxspeed"].fillna("").str.contains("mph")
     oneway = w["oneway"].isin({"yes", "1", "true", "-1"}) | w["junction"].eq("roundabout")
@@ -94,6 +98,7 @@ def interpret(ways: pd.DataFrame) -> pd.DataFrame:
             "car_ok": ~is_path & ~w["motor_vehicle"].isin({"no", "private"}) & ~private,
             # Paths and service roads are links between roads, not roads to ride for their own sake.
             "is_road": ~is_path & ~kind.isin({"service", "service_link"}),
+            "bike_space": bike_space,
             "level_line": w["bridge"].fillna("no").ne("no") | w["tunnel"].fillna("no").ne("no"),
         }
     )

@@ -75,9 +75,28 @@ Added before any real place was scored.
 
 Quiet reach counts kilometres of road, and dense suburbs have far more road per square km than the hills above Woodside. If the valley's side streets line up across its arterials, the valley could win on quiet reach and fail test 2. The model has only the busy-road limit, crossing cost and detour rule to prevent that. If it happens, it counts as a failure, not a reason to adjust the anchors.
 
+## Version 2: score the rides a rider would choose
+
+Written **after** version 1 ranked Redwood City's flat streets above the Woodside hills, and after the author called that obviously wrong. Woodside therefore no longer tests the model: it helped build this version. Atlanta and the valley had not been run, and Pasadena and Portland stay locked. Where this section disagrees with the ones above, this one applies. Version 1 is the git tag `scoring-v1`.
+
+| Version 1 | Why it was wrong | Version 2 |
+| --- | --- | --- |
+| Averages climbing, scenery and flow over every reachable street | Riders pick their roads. More dull streets nearby shouldn't lower a place | Ranks reachable roads by the rider's own weights and measures only the best 3 ride lengths (99 and 231 km) |
+| Quiet reach is 0 at 1 ride length of road and 1 at 30 | The author said repetition isn't a problem | Rises in a straight line from 0 to full credit at those same 3 ride lengths. "Two or three ways up the hill" felt only slightly limited |
+| Any road over 2,000 cars a day counts as busy and uses the half-mile budget | The half mile was for busy roads, not for moderate ones | Up to 2,000 is quiet. From 2,000 to 8,000 is moderate: usable without limit, but each km takes 1 to 5 times the effort, rising with the logarithm of traffic. Over 8,000 is busy: 5 times the effort, and the half-mile budget applies |
+| Ignores bike lanes and shoulders | They change how traffic feels | A tagged lane, track or shoulder halves the traffic the rider feels |
+| Reach counts all kilometres alike | An easy ride and one full of jogs and crossings aren't equal | Each km is multiplied by the ease of the ride to it: length divided by effort, where a busy crossing adds 100 m of effort |
+
+The ride limits now apply to length, not effort. Weights, component anchors, detour limit and dead-end rule are unchanged. The 8,000 cut-off, the factor of 5, the halving for lanes and the 3 ride lengths are judgments.
+
+When the quiet cut-off is varied, the busy cut-off stays at 4 times it.
+
+**What would show version 2 is wrong:** the valley scoring near Woodside or Atlanta, or the held-out places failing test 4.
+
 ## Change log
 
 - 2026-12-21: first version, before any real data was downloaded.
 - 2026-12-21: definition A may use short busy links at 5 times their length, as the plan intended. Still no real data.
 - 2026-12-21: added "Measuring real places". The author accepted the assumptions above. Road data was downloading; nothing had been scored.
 - 2026-12-21, **after seeing a first Woodside score**: car trips now fade over 6 km instead of 10 km. The reason is traffic counts, not the score. Against 115 rural Caltrans count matches on surface state highways around Woodside, the typical error was a factor of 2.4 at 6 km, 2.9 at 10 km, and 2.8 at 4 and 2.5 km. State highways are not minor roads, so this is weak evidence for the roads that matter most.
+- 2026-12-21, **after seeing Woodside's version 1 score**: version 2, described above.

@@ -21,6 +21,7 @@ STREET_DEFAULTS = {
     "public": True,
     "bike_ok": True,
     "car_ok": True,
+    "bike_space": False,  # a tagged bike lane, track or shoulder
 }
 
 
