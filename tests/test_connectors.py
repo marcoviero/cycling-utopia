@@ -2,7 +2,9 @@
 
 import numpy as np
 import pandas as pd
+import pytest
 
+from cycling_utopia.connectors import RidingNetwork
 from cycling_utopia.network import Network, Router, dead_ends, make_arcs
 
 
@@ -33,3 +35,13 @@ def test_road_between_two_large_networks_is_not_a_dead_end():
     right = [(3, 4, 3000), (4, 5, 3000), (5, 3, 3000)]
     dead = dead_ends(network(6, [*left, *right, (2, 3, 1000)]), np.ones(7, bool))
     assert not dead.any()
+
+
+def test_effort_by_traffic():
+    net = network(6, [(0, 1, 100), (1, 2, 100), (2, 3, 100), (3, 4, 100), (4, 5, 100)])
+    net.streets["bike_space"] = [False, False, False, False, True]
+    riding = RidingNetwork(net, np.array([100, 4_800, 6_500, 20_000, 9_000.0]))
+    assert riding.effort[[0, 1, 4]] == pytest.approx(1)
+    assert 1 < riding.effort[2] < 5
+    assert riding.effort[3] == pytest.approx(5)
+    assert riding.busy.tolist() == [False, False, False, True, False]

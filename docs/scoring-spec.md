@@ -139,6 +139,16 @@ Written **after** seeing version 4 scores for Woodside and the valley. The reaso
 - On 446 Los Angeles residential streets with no HPMS figure, the median count was about 1,200 cars a day against an estimate of 500. The table is unchanged, because cities tend to count streets with a problem and some counts are filed under the wrong street. Quiet streets may still be busier than the model thinks.
 - Nothing was fitted to the counts, so no sites had to be held back.
 
+## Version 5: moderate traffic costs nothing up to 5,000 cars a day
+
+Written **after** seeing scores for Woodside, the valley and Atlanta. All three have now shaped the rules, so only Pasadena and Portland still test them.
+
+- The author was asked how Kings Mountain Road and Cañada Road feel next to an empty road, and said about the same. Published figures give part of Kings Mountain about 4,800 cars a day without a bike lane, which version 4 treated as 3.5 times the effort.
+- Effort now stays at 1 up to 5,000 cars a day, then rises with the logarithm of traffic to 5 at 8,000, where a road becomes busy. Bike lanes and shoulders still halve the traffic felt.
+- "Quiet" still means 2,000 for definition A, the quiet connector.
+- This rests on one rider and two roads. The published figure covers only 38% of Kings Mountain Road, and the rest may be quieter.
+- The rules before this change are the git tag `locked-for-atlanta`.
+
 ## Change log
 
 - 2026-12-21: first version, before any real data was downloaded.
@@ -158,3 +168,5 @@ Written **after** seeing version 4 scores for Woodside and the valley. The reaso
 - 2026-12-21: **Atlanta, first run under the locked rules**: 0.62 (0.74, 0.59), against a prediction near 0.60. Middle scores are Woodside 0.75, Atlanta 0.62, San Fernando Valley 0.44.
   - Test 1 (order) **fails**: the full order holds in 68% of 1,000 runs, not 90%. It holds in every low and middle run and in 2% of high-traffic runs, where Atlanta passes Woodside. Both beat the valley in every run. The quiet cut-off was not varied, and rides were not searched again for each weighting.
   - Test 2 (reason) **passes** with quiet riding in place of quiet reach: Woodside 0.76, Atlanta 0.78, valley 0.55.
+- 2026-12-21, **after seeing Atlanta**: version 5, described above.
+- 2026-12-21: fixed the held-out Portland area before anything there was scored: the same 4 km core, centred on 45.540, -122.630, in Northeast Portland. The place stays locked.

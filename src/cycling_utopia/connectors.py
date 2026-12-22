@@ -17,6 +17,7 @@ class RideRules:
     """What a rider accepts. docs/scoring-spec.md explains the defaults."""
 
     quiet_max: float = 2_000  # cars per day
+    easy_max: float = 5_000  # cars per day that feel no worse than an empty road
     busy_ratio: float = 4  # a road is busy above this many times quiet_max
     busy_effort: float = 5  # effort of a busy km, in quiet km
     bike_space_factor: float = 0.5  # traffic felt from a bike lane or shoulder
@@ -39,8 +40,9 @@ class RidingNetwork:
         self.quiet = rideable & (felt <= rules.quiet_max)
         self.busy = rideable & (felt > busy_min)
         self.usable = rideable & ~self.busy  # quiet or moderate
-        # Effort per metre: 1 up to quiet_max, then rising with the log of traffic until busy.
-        share = np.log(np.maximum(felt, 1) / rules.quiet_max) / np.log(rules.busy_ratio)
+        # Effort per metre: 1 up to easy_max, then rising with the log of traffic until busy.
+        easy = min(rules.easy_max, 0.99 * busy_min)
+        share = np.log(np.maximum(felt, 1) / easy) / np.log(busy_min / easy)
         self.effort = 1 + (rules.busy_effort - 1) * np.clip(share, 0, 1)
         self.dead_end = dead_ends(network, rideable, rules.min_branch_m)
 
