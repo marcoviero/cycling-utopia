@@ -1,0 +1,61 @@
+id,area,road,from,to,lat,lon,osm_way
+r01,woodside,Lindenbrook Road,,,37.435629,-122.245422,8937263
+r02,woodside,Stanford Avenue,Mears Court,Peter Coutts Road,37.416674,-122.157564,385234563
+r03,woodside,West El Camino Real,El Camino Real,,37.43371,-122.155876,607516177
+r04,woodside,Avy Avenue,Monte Rosa Drive,Zachary Court,37.427877,-122.205363,573822040
+r05,woodside,Magnolia Drive,Irving Avenue,,37.471913,-122.187554,8941477
+r06,woodside,Burns Avenue,Mc Cormick Lane,Watkins Avenue,37.466249,-122.192507,8932626
+r07,woodside,De Soto Drive,,,37.450448,-122.137106,8954700
+r08,woodside,Oregon Expressway,,,37.425758,-122.140176,1049983419
+r09,woodside,Pico Boulevard,Airport Way / Skyway Road,,37.516947,-122.252379,519171696
+r10,woodside,Marsh Road,Scott Drive,,37.481707,-122.183211,512193322
+r11,woodside,Hastings Drive,Parkridge Court,,37.501886,-122.293174,8939123
+r12,woodside,Echo Lane,Martinez Road,,37.383502,-122.261346,8928087
+r13,woodside,Burgess Drive,Alma Street,,37.451507,-122.175313,1150581340
+r14,woodside,Arastradero Road,,Juan Bautista de Anza Trail,37.383949,-122.181137,8968506
+r15,woodside,Guinda Street,Homer Avenue,Boyce Avenue,37.449269,-122.151351,707477290
+r16,woodside,Santiago Avenue,,Valparaiso Avenue,37.444217,-122.19875,8941772
+r17,woodside,Abryan Way,Alameda de las Pulgas,,37.445412,-122.225961,8926786
+r18,woodside,Shoreline Drive,,,37.522993,-122.260504,583366755
+r19,woodside,Industrial Road,Brittan Avenue,,37.503332,-122.248068,499929649
+r20,woodside,Quarry Road,Palo Road / Pear Lane,,37.442169,-122.169332,396855083
+r21,atlanta,Densley Drive,Reckle Road,Park Lane,33.800179,-84.302864,9166847
+r22,atlanta,San Gabriel Avenue,Civic Club Place,Guy Way / Parkhill Drive,33.742732,-84.263248,74819480
+r23,atlanta,Hazel Drive Southeast,Emerald Avenue Southeast,Lakeview East Drive,33.715657,-84.335066,644189861
+r24,atlanta,Lakewood Avenue Southeast,,Milton Avenue Southeast,33.720885,-84.382708,9266829
+r25,atlanta,Woodleaf Lane,Montevallo Circle,Montevallo Circle,33.820498,-84.29121,9168012
+r26,atlanta,Wells Street Southwest,Fulton Street Southwest / Humphries Street Southwest,,33.740262,-84.405727,9258258
+r27,atlanta,Central Park Place Northeast,Renaissance Parkway Northeast,,33.768163,-84.377884,683742564
+r28,atlanta,Ferst Drive Northwest,State Street Northwest,Atlantic Drive Northwest,33.778261,-84.398486,370317314
+r29,atlanta,Downshire Lane,,,33.835118,-84.275708,9173921
+r30,atlanta,Euclid Avenue Northeast,Elizabeth Street Northeast,,33.758623,-84.356193,1298209335
+r31,atlanta,West Pine Valley Road Northwest,,,33.838041,-84.401258,9265364
+r32,atlanta,Wyman Street Southeast,Stanwood Avenue Southeast,Paxon Street Southeast,33.751128,-84.333184,9188636
+r33,atlanta,Conifer Park Lane,Conifer Circle Northeast,,33.855866,-84.362419,107533619
+r34,atlanta,Atlanta Avenue Southeast,Connally Street Southeast,Grant Terrace Southeast,33.73034,-84.380482,740426336
+r35,atlanta,Deleon Lane,Creekdale Drive,Deleon Court,33.809974,-84.252677,9176707
+r36,atlanta,2nd Avenue,Juanita Street,East Camellia Drive,33.72911,-84.308982,75338086
+r37,atlanta,Lawton Street Southwest,Sells Avenue Southwest,Greenwich Street Southwest,33.744513,-84.423311,1118729518
+r38,atlanta,Murphy Avenue Southwest,Dill Ave Southwest / Dill Avenue Southwest,Arden Avenue Southwest,33.717652,-84.424488,506771149
+r39,atlanta,Shalimar Drive Northeast,,Clairmont Terrace Northeast,33.851937,-84.308908,9173575
+r40,atlanta,McAfee Road,Quillian Avenue Southeast,Keheley Drive / West Lakeside Drive,33.732004,-84.297206,1378832881
+r41,san-fernando-valley,Tilden Avenue,,Kling Street,34.155652,-118.447617,13349050
+r42,san-fernando-valley,Laurel Canyon Boulevard,,,34.206819,-118.396521,405487033
+r43,san-fernando-valley,Angelo Drive,Mossy Rock Circle,Hollow Glen Circle,34.121538,-118.442923,13419318
+r44,san-fernando-valley,Zelzah Avenue,Valley Vista Boulevard,Palora Street,34.158824,-118.522908,13303465
+r45,san-fernando-valley,Vesper Avenue,Otsego Street,,34.163485,-118.450896,13383874
+r46,san-fernando-valley,Burbank Boulevard,De Soto Avenue,,34.173319,-118.588936,401291358
+r47,san-fernando-valley,Killion Street,,Encino Avenue,34.170894,-118.512612,1035918069
+r48,san-fernando-valley,Bianca Avenue,Lorne Street,Cantara Street,34.218338,-118.513405,13411519
+r49,san-fernando-valley,Lennox Avenue,Hart Street,,34.196978,-118.445461,13454521
+r50,san-fernando-valley,Rayen Street,Lemona Avenue,Noble Avenue,34.231863,-118.460368,817104999
+r51,san-fernando-valley,Haskell Avenue,,,34.219286,-118.474955,405358435
+r52,san-fernando-valley,Etiwanda Avenue,,Alley 90700,34.20009,-118.531699,385476432
+r53,san-fernando-valley,Acre Street,Sunny Brae Avenue,Lurline Avenue,34.229871,-118.58268,32555286
+r54,san-fernando-valley,Potter Avenue,Willard Street,Cantara Street,34.219169,-118.408753,13393885
+r55,san-fernando-valley,Aetna Street,,Tyrone Avenue,34.18016,-118.443918,517763637
+r56,san-fernando-valley,Vanalden Avenue,Alley 152157,Wyandotte Street,34.202332,-118.549166,687314989
+r57,san-fernando-valley,Nordhoff Street,,Hayvenhurst Avenue,34.235704,-118.49336,399318658
+r58,san-fernando-valley,Louise Avenue,,Superior Street,34.245243,-118.511195,137061818
+r59,san-fernando-valley,Jellico Avenue,Hart Street,,34.198682,-118.51741,13387244
+r60,san-fernando-valley,Woodley Avenue,Superior Street,James H. Doolittle Drive / Kinzie Street,34.247409,-118.484959,399315133
