@@ -37,5 +37,5 @@ def test_anchors():
     assert climbing_score(12, 0) == pytest.approx(0.6)  # rollers only
     assert climbing_score(20, 1_000) == 1  # nothing extra for Alpine climbs
     assert scenery_score(0.0, 0.8) == 1  # open coast needs no trees
-    assert quiet_reach_score({ride: ride for ride in RIDE_MIX}) == 0
-    assert quiet_reach_score({ride: 30 * ride for ride in RIDE_MIX}) == pytest.approx(1)
+    assert quiet_reach_score({ride: ride for ride in RIDE_MIX}) == pytest.approx(1 / 3)
+    assert quiet_reach_score({ride: 3 * ride for ride in RIDE_MIX}) == pytest.approx(1)

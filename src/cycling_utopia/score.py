@@ -9,7 +9,7 @@ FLOOR = 0.05
 
 SPEED_KMH = 22
 RIDE_MIX = {1.5 * SPEED_KMH * 1000: 0.7, 3.5 * SPEED_KMH * 1000: 0.3}  # ride length in m: share
-FULL_REACH_RIDES = 30
+BEST_RIDES = 3  # how many ride lengths of the best roads are measured, and earn full reach
 
 
 def scale(value: float, zero: float, one: float) -> float:
@@ -17,13 +17,11 @@ def scale(value: float, zero: float, one: float) -> float:
     return float(np.clip((value - zero) / (one - zero), 0, 1))
 
 
-def quiet_reach_score(reach_m: Mapping[float, float]) -> float:
-    """From metres of quiet road counted at each ride length in RIDE_MIX."""
-    total = 0.0
-    for ride_m, share in RIDE_MIX.items():
-        rides = max(reach_m[ride_m] / ride_m, 1e-9)
-        total += share * scale(np.log(rides), 0, np.log(FULL_REACH_RIDES))
-    return total
+def quiet_reach_score(easy_m: Mapping[float, float]) -> float:
+    """From metres of road times ease, among the best roads at each ride length in RIDE_MIX."""
+    return sum(
+        share * scale(easy_m[ride], 0, BEST_RIDES * ride) for ride, share in RIDE_MIX.items()
+    )
 
 
 def climbing_score(metres_per_km: float, biggest_climb_m: float) -> float:
@@ -51,3 +49,20 @@ def total_score(components: Mapping[str, float], weights: Mapping[str, float] = 
         raise ValueError(f"missing component value: {dict(components)}")
     w = np.array([weights[name] for name in weights], dtype=float)
     return float(np.exp(np.sum(w * np.log(values)) / w.sum()))
+
+
+def street_values(parts: Mapping[str, np.ndarray], weights: Mapping[str, float] = WEIGHTS):
+    """How much a rider with these weights wants each street: total_score, street by street."""
+    w = np.array([weights[name] for name in weights], dtype=float)
+    logs = np.array([np.log(np.maximum(parts[name], FLOOR)) for name in weights])
+    return np.exp(w @ logs / w.sum())
+
+
+def pick_best(value: np.ndarray, length: np.ndarray, target_m: float) -> np.ndarray:
+    """Metres used of each street when taking the most wanted first, up to target_m in all."""
+    used = np.zeros(len(length))
+    order = np.argsort(-value, kind="stable")
+    order = order[value[order] > 0]
+    before = np.concatenate([[0], np.cumsum(length[order])[:-1]])
+    used[order] = np.clip(target_m - before, 0, length[order])
+    return used

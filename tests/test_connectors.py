@@ -30,7 +30,7 @@ def test_oneway_streets_block_the_return():
     net = network(2, [(0, 1, 500)])
     net.streets["oneway"] = True
     riding = RidingNetwork(net, np.array([100.0]), RideRules(min_branch_m=0))
-    assert not riding.quiet_reach(0, (10_000,))[10_000].any()
+    assert not riding.ride_ease(0, (10_000,))[10_000].any()
 
 
 def test_dead_end_includes_a_loop_with_one_exit():
@@ -54,25 +54,24 @@ def test_busy_budget_covers_the_whole_ride():
     for link, expected in [(400, True), (405, False)]:
         net = network(4, [(0, 1, link), *loop])
         riding = RidingNetwork(net, np.array([9_000.0, 100, 100, 100]))
-        assert riding.quiet_reach(0, (30_000,))[30_000][1:].all() == expected
+        assert riding.ride_ease(0, (30_000,))[30_000][1:].astype(bool).all() == expected
 
 
 def exact_labels(riding, arcs, door, limit):
-    """Every best trade-off between effort and busy metres, by brute force."""
+    """Every best trade-off between length and busy metres, by brute force."""
     rules, neighbours = riding.rules, {}
     for t, h, s in zip(arcs.tail.tolist(), arcs.head.tolist(), arcs.street.tolist()):
-        crossing = rules.crossing_m if riding.quiet[s] and riding.touches_busy[t] else 0
         busy = riding.length[s] if riding.busy[s] else 0
-        neighbours.setdefault(t, []).append((h, riding.length[s] + crossing, busy))
+        neighbours.setdefault(t, []).append((h, riding.length[s], busy))
     labels, queue = {}, [(0.0, 0.0, door)]
     while queue:
-        effort, busy, node = heapq.heappop(queue)
+        length, busy, node = heapq.heappop(queue)
         if any(b <= busy + 1e-9 for _, b in labels.get(node, [])):
             continue
-        labels.setdefault(node, []).append((effort, busy))
-        for head, more_effort, more_busy in neighbours.get(node, []):
-            if busy + more_busy <= rules.busy_budget_m and effort + more_effort <= limit:
-                heapq.heappush(queue, (effort + more_effort, busy + more_busy, head))
+        labels.setdefault(node, []).append((length, busy))
+        for head, more_length, more_busy in neighbours.get(node, []):
+            if busy + more_busy <= rules.busy_budget_m and length + more_length <= limit:
+                heapq.heappush(queue, (length + more_length, busy + more_busy, head))
     return labels
 
 
@@ -84,12 +83,12 @@ def test_fast_search_against_exact_search(seed):
     cars = table_traffic(net.streets)["middle"].to_numpy() * rng.choice([1, 10], len(net.streets))
     riding = RidingNetwork(net, cars, RideRules(detour=1e6))
     door = central_door(net)
-    found = riding.quiet_reach(door, (ride,))[ride]
+    found = riding.ride_ease(door, (ride,))[ride] > 0
     out = exact_labels(riding, riding.arcs, door, ride)
     back = exact_labels(riding, riding.arcs.reversed(), door, ride)
     exact = np.zeros(len(found), bool)
     for t, h, s in zip(riding.arcs.tail, riding.arcs.head, riding.arcs.street):
-        if riding.quiet[s] and not riding.dead_end[s]:
+        if riding.usable[s] and not riding.dead_end[s]:
             exact[s] |= any(
                 a + riding.length[s] + c <= ride and b + d <= riding.rules.busy_budget_m
                 for a, b in out.get(t, [])

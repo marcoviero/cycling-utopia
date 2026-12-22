@@ -165,14 +165,14 @@ class Climb:
 
 
 def find_climbs(riding: RidingNetwork, cell_m: float = 1_000) -> list[Climb]:
-    """The biggest sustained climb to the top of each square km, along quiet roads.
+    """The biggest sustained climb to the top of each square km, along quiet or moderate roads.
 
     A climb averages 3% or more and loses under 10 m on the way. The search follows shortest
     paths downhill from each top, so it can miss a climb that needs a detour.
     """
     network = riding.network
     nodes, s = network.nodes, network.streets
-    arcs = make_arcs(network, riding.quiet & ~riding.dead_end)
+    arcs = make_arcs(network, riding.usable & ~riding.dead_end)
     if len(arcs.tail) == 0:
         return []
     downhill = arcs.reversed()  # walk from the top against the direction of riding
@@ -213,35 +213,62 @@ def find_climbs(riding: RidingNetwork, cell_m: float = 1_000) -> list[Climb]:
     return sorted(climbs, key=lambda c: -c.gain)
 
 
-def measure_door(riding: RidingNetwork, climbs: list[Climb], door: int) -> dict[str, float]:
-    """Raw measurements and component scores for one door."""
+def street_parts(riding: RidingNetwork) -> dict[str, np.ndarray]:
+    """Component scores of each street on its own, used only to rank streets."""
+    s = riding.network.streets
+    km = np.maximum(riding.length, 1) / 1000
+    per_km = (s["rise"] + s["fall"]).to_numpy() / 2 / km
+    # Spread each stop over at least 500 m, so a short street isn't ruled out by one signal.
+    stops = s["stops"].to_numpy() / np.maximum(km, 0.5)
+    return {
+        "climbing": np.clip((per_km - 2) / 10, 0, 1),
+        "scenery": np.maximum(np.clip((s["canopy"] - 0.05) / 0.45, 0, 1), s["natural"] / 0.8),
+        "rideable_days": np.clip((s["rideable_days"].to_numpy() - 120) / 180, 0, 1),
+        "flow": np.clip((3 - stops) / 2.8, 0, 1),
+    }
+
+
+def measure_door(
+    riding: RidingNetwork, climbs: list[Climb], door: int, weights: dict = score.WEIGHTS
+) -> dict[str, float]:
+    """Raw measurements and component scores for one door, over the best roads it can reach."""
     s, length = riding.network.streets, riding.length
     is_road = s["is_road"].to_numpy(bool)
-    counted = riding.quiet_reach(door, tuple(score.RIDE_MIX))
-    counted = {ride: streets & is_road for ride, streets in counted.items()}
-    reach = {ride: float(streets @ length) for ride, streets in counted.items()}
-    names = ("climb_per_km", "biggest_climb", "canopy", "natural", "rideable_days", "stops_per_km")
+    street = {name: np.asarray(v, dtype=float) for name, v in street_parts(riding).items()}
+    names = ("climb_per_km", "biggest_climb", "canopy", "natural", "rideable_days", "stops_per_km",
+             "ease", "urban", "reachable_km", "picked_km")  # fmt: skip
     raw = dict.fromkeys(names, 0.0)
     parts = dict.fromkeys(("climbing", "scenery", "rideable_days", "flow"), 0.0)
-    for ride, share in score.RIDE_MIX.items():
-        streets = counted[ride]
-        metres = length[streets]
+    easy = {}
+    for (ride, ease), share in zip(
+        riding.ride_ease(door, tuple(score.RIDE_MIX)).items(), score.RIDE_MIX.values(), strict=True
+    ):
+        ease = ease * is_road
+        reachable = ease > 0
+        value = score.street_values({**street, "quiet_reach": ease}, weights) * reachable
+        metres = score.pick_best(value, length, score.BEST_RIDES * ride)
+        easy[ride] = float(metres @ ease)
         if metres.sum() == 0:
             continue  # nothing to ride: these parts stay 0
 
-        def mean(column, streets=streets, metres=metres):
-            return float(np.average(s[column].to_numpy(float)[streets], weights=metres))
+        def mean(column, metres=metres):
+            return float(np.average(s[column].to_numpy(float), weights=metres))
 
         km = metres.sum() / 1000
-        in_reach = (c.gain for c in climbs if length[c.streets] @ streets[c.streets]
+        used = metres / np.maximum(length, 0.01)
+        in_reach = (c.gain for c in climbs if length[c.streets] @ reachable[c.streets]
                     >= 0.95 * length[c.streets].sum())  # fmt: skip
         one = {
-            "climb_per_km": (s["rise"] + s["fall"]).to_numpy()[streets].sum() / 2 / km,
+            "climb_per_km": (s["rise"] + s["fall"]).to_numpy() @ used / 2 / km,
             "biggest_climb": next(in_reach, 0.0),
             "canopy": mean("canopy"),
             "natural": mean("natural"),
             "rideable_days": mean("rideable_days"),
-            "stops_per_km": s["stops"].to_numpy()[streets].sum() / km,
+            "stops_per_km": s["stops"].to_numpy() @ used / km,
+            "ease": easy[ride] / metres.sum(),
+            "urban": mean("urban"),
+            "reachable_km": length[reachable].sum() / 1000,
+            "picked_km": km,
         }
         for name in names:
             raw[name] += share * one[name]
@@ -249,12 +276,9 @@ def measure_door(riding: RidingNetwork, climbs: list[Climb], door: int) -> dict[
         parts["scenery"] += share * score.scenery_score(one["canopy"], one["natural"])
         parts["rideable_days"] += share * score.rideable_days_score(one["rideable_days"])
         parts["flow"] += share * score.flow_score(one["stops_per_km"])
-    parts["quiet_reach"] = score.quiet_reach_score(reach)
-    short, long = (reach[r] / 1000 for r in sorted(reach))
+    parts["quiet_reach"] = score.quiet_reach_score(easy)
     return {
-        "total": score.total_score(parts),
+        "total": score.total_score(parts, weights),
         **{f"score_{name}": value for name, value in parts.items()},
-        "reach_short_km": short,
-        "reach_long_km": long,
         **raw,
     }

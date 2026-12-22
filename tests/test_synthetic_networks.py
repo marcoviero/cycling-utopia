@@ -11,15 +11,18 @@ from synthetic import (
 )
 
 from cycling_utopia.connectors import RidingNetwork
-from cycling_utopia.score import RIDE_MIX, quiet_reach_score
+from cycling_utopia.score import BEST_RIDES, RIDE_MIX, pick_best, quiet_reach_score
 from cycling_utopia.traffic import estimate_traffic, table_traffic
 
 
 def reach_score(network, door=None, level="middle"):
     riding = RidingNetwork(network, estimate_traffic(network)[level].to_numpy())
     door = central_door(network) if door is None else door
-    counted = riding.quiet_reach(door, tuple(RIDE_MIX))
-    return quiet_reach_score({ride: streets @ riding.length for ride, streets in counted.items()})
+    easy = {
+        ride: pick_best(ease, riding.length, BEST_RIDES * ride) @ ease
+        for ride, ease in riding.ride_ease(door, tuple(RIDE_MIX)).items()
+    }
+    return quiet_reach_score(easy)
 
 
 @pytest.mark.parametrize("level", ["low", "middle", "high"])
@@ -72,7 +75,7 @@ def test_road_between_hamlets_stays_quiet():
 def test_longer_rides_never_reach_less():
     network = arterial_grid()
     riding = RidingNetwork(network, table_traffic(network.streets)["middle"].to_numpy())
-    counted = riding.quiet_reach(central_door(network), (4_000, 8_000, 33_000))
-    totals = [streets @ riding.length for streets in counted.values()]
+    counted = riding.ride_ease(central_door(network), (4_000, 8_000, 33_000))
+    totals = [(ease > 0) @ riding.length for ease in counted.values()]
     assert totals == sorted(totals) and totals[0] < totals[-1]
-    assert not np.any([streets & ~riding.quiet for streets in counted.values()])
+    assert not np.any([(ease > 0) & riding.busy for ease in counted.values()])
