@@ -93,6 +93,31 @@ When the quiet cut-off is varied, the busy cut-off stays at 4 times it.
 
 **What would show version 2 is wrong:** the valley scoring near Woodside or Atlanta, or the held-out places failing test 4.
 
+## Version 3: score whole rides
+
+Written **after** version 2 gave the San Fernando Valley 0.73, against the author's 3 out of 10 or lower. Woodside and the valley have both shaped these rules, so neither tests them. Atlanta has not been run; Pasadena and Portland stay locked. Where this section disagrees with the ones above, this one applies. Version 2 is the git tag `scoring-v2`.
+
+The author's reasons for the valley's rating: heavy traffic, depressing scenery and stop signs.
+
+| Rule | Value |
+| --- | --- |
+| Ride | Out from the door to a turning point and back, by the same or another route. Between 70% and 100% of the ride length, with at most 805 m along busy roads |
+| What is measured | Every km of the ride, including the dull ones and those ridden twice |
+| Which rides | The best 3 by the rider's own weights, for each ride length. At least half of each ride's km must not be on a better one. A missing ride scores 0 |
+| Quiet riding (replaces quiet reach, weight 45) | Ease, which is length divided by effort. Scores 0 at 0.5, where the ride feels twice as long as it is, and 1 at 1.0 |
+| Crossing a busy road | 100 m of effort at 8,000 cars a day, rising in proportion to traffic, to at most 500 m |
+| Climbing | Same anchors. The biggest climb must be on the ride itself |
+| Scenery | Same anchors, scored street by street and then averaged over the ride |
+| Stops | Counted in the direction of travel: 1 for a signal and 1 for a stop sign, on arriving at the junction |
+| Stop signs missing from the map | Estimated at junctions of three or more roads without a signal: 1 where the rider meets a bigger class of road; where all roads are the same class, 0.5 with four or more legs and 0.25 with three; 0 where the rider is on the bigger road |
+
+- The detour limit and dead-end rule no longer apply to scoring, because a poor route now lowers its own score. Definition A still uses the dead-end rule.
+- The total is still the weighted geometric mean of the components, averaged over the 3 rides.
+- The search doesn't try every possible ride. It tries routes that favor short, easy or appealing roads, so scores are slightly low if anything.
+- Weights are unchanged. The estimated stop signs are guesses about American practice, not measurements.
+
+**Prediction, before running:** Woodside stays above 0.85. The valley falls, but may not reach 0.3, because a geometric mean with a 0.05 floor squeezes scores upward and its rides may reach the hills.
+
 ## Change log
 
 - 2026-12-21: first version, before any real data was downloaded.
@@ -101,3 +126,4 @@ When the quiet cut-off is varied, the busy cut-off stays at 4 times it.
 - 2026-12-21, **after seeing a first Woodside score**: car trips now fade over 6 km instead of 10 km. The reason is traffic counts, not the score. Against 115 rural Caltrans count matches on surface state highways around Woodside, the typical error was a factor of 2.4 at 6 km, 2.9 at 10 km, and 2.8 at 4 and 2.5 km. State highways are not minor roads, so this is weak evidence for the roads that matter most.
 - 2026-12-21, **after seeing Woodside's version 1 score**: version 2, described above.
 - 2026-12-21: version 2 results, middle traffic (low, high): Woodside 0.89 (0.94, 0.82), San Fernando Valley 0.73 (0.80, 0.58). The order is right, but the valley is far too high for a place the author rates 3 out of 10 or lower. Atlanta not run. The valley has now been seen too, so any further rule change is also after the fact.
+- 2026-12-21, **after seeing version 2 scores for Woodside and the valley**: version 3, described above.

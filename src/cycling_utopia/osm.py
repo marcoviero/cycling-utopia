@@ -116,6 +116,7 @@ def split_ways(area: Area, ways: pd.DataFrame, controls: dict[int, str]) -> Netw
     centre = to_metres.transform(area.lon, area.lat)
 
     node_id, position, rows, lines = {}, [], [], []
+    signals, all_way = set(), set()  # node positions
     for index, backward, line in zip(tags.index, tags["backward"], points, strict=True):
         refs = [p[0] for p in line]
         xy = np.column_stack(to_metres.transform([p[1] for p in line], [p[2] for p in line]))
@@ -129,19 +130,31 @@ def split_ways(area: Area, ways: pd.DataFrame, controls: dict[int, str]) -> Netw
                 if refs[end] not in node_id:
                     node_id[refs[end]] = len(position)
                     position.append(xy[end])
-            inside = [controls.get(r) for r in refs[a + 1 : b]]
-            ends = [controls.get(refs[a]), controls.get(refs[b])]
-            # A signal tagged on the approach belongs to the junction, so count one per end at most.
-            signals = min(2, ends.count("traffic_signals") + inside.count("traffic_signals"))
-            stops = 0.5 * signals + 0.5 * inside.count("stop")
-            rows.append((index, node_id[refs[a]], node_id[refs[b]], stops, inside.count("stop")))
+            u, v = node_id[refs[a]], node_id[refs[b]]
+            for end, node in ((a, u), (b, v)):
+                if kind := controls.get(refs[end]):
+                    (signals if kind == "traffic_signals" else all_way).add(node)
+            # Signs and signals tagged just short of a junction belong to it. A stop sign there
+            # faces riders heading for that end.
+            stop_u = stop_v = False
+            for k in range(a + 1, b):
+                if kind := controls.get(refs[k]):
+                    to_u, to_v = np.hypot(*(xy[k] - xy[a])), np.hypot(*(xy[k] - xy[b]))
+                    if kind == "stop":
+                        stop_u, stop_v = stop_u or to_u <= to_v, stop_v or to_v < to_u
+                    elif min(to_u, to_v) <= 60:
+                        signals.add(u if to_u <= to_v else v)
+            rows.append((index, u, v, stop_u, stop_v))
             lines.append(xy[a : b + 1])
 
-    streets = pd.DataFrame(rows, columns=["row", "u", "v", "stops", "stop_signs"])
+    streets = pd.DataFrame(rows, columns=["row", "u", "v", "stop_u", "stop_v"])
     streets = streets.join(tags, on="row").drop(columns=["row", "backward"])
     streets["geometry"] = [shapely.LineString(line) for line in lines]
     streets["length"] = shapely.length(streets["geometry"].to_numpy())
-    return Network(pd.DataFrame(position, columns=["x", "y"]), streets)
+    nodes = pd.DataFrame(position, columns=["x", "y"])
+    nodes["signal"] = nodes.index.isin(signals)
+    nodes["all_way_stop"] = nodes.index.isin(all_way)
+    return Network(nodes, streets)
 
 
 def load_network(area: Area) -> Network:
