@@ -108,12 +108,14 @@ class Tree:
 class Router:
     """Shortest paths over fixed arc costs. Setting up is the slow part, so reuse it."""
 
-    def __init__(self, n_nodes: int, arcs: Arcs, cost: np.ndarray):
+    def __init__(self, n_nodes: int, arcs: Arcs, cost: np.ndarray, keep: np.ndarray | None = None):
         cost = np.maximum(cost, MIN_COST)
         self.n_nodes = n_nodes
         # Keep the cheapest of parallel arcs, because a sparse matrix would add them up.
         key = arcs.tail.astype(np.int64) * n_nodes + arcs.head
         order = np.lexsort((cost, key))
+        if keep is not None:  # leave out arcs that no route can need
+            order = order[keep[order]]
         self.keys, first = np.unique(key[order], return_index=True)
         self.best = best = order[first]
         self.graph = csr_array(

@@ -1,10 +1,11 @@
 """Milestone 1, step 2: made-up places whose right order is known. The mesh must win."""
 
+import numpy as np
 import pytest
 from synthetic import arterial_grid, central_door, cul_de_sacs, quiet_mesh, towns_on_one_road
 
 from cycling_utopia.connectors import RidingNetwork
-from cycling_utopia.rides import N_RIDES, RideFinder
+from cycling_utopia.rides import RideFinder
 from cycling_utopia.traffic import estimate_traffic, table_traffic
 
 # These places are too small for a 77 km ride.
@@ -13,8 +14,11 @@ RIDE_M = 33_000
 
 def quiet_riding(network, door=None, level="middle"):
     riding = RidingNetwork(network, estimate_traffic(network)[level].to_numpy())
-    rides = RideFinder(riding).best_rides(central_door(network) if door is None else door, RIDE_M)
-    return sum(ride.parts["quiet_riding"] for ride in rides) / N_RIDES
+    door = central_door(network) if door is None else door
+    finder = RideFinder(riding)
+    finder.prepare(np.array([door]), RIDE_M)
+    rides = finder.best_rides(door, RIDE_M)
+    return rides[0].parts["quiet_riding"] if rides else 0.0
 
 
 @pytest.mark.parametrize("level", ["low", "middle", "high"])

@@ -4,6 +4,7 @@ from cycling_utopia.score import (
     WEIGHTS,
     climbing_score,
     quiet_riding_score,
+    rides_score,
     scenery_score,
     total_score,
 )
@@ -38,3 +39,10 @@ def test_anchors():
     assert scenery_score(0.0, 0.8) == 1  # open coast needs no trees
     assert quiet_riding_score(0.5) == 0
     assert quiet_riding_score(1.0) == 1
+
+
+def test_poor_extra_rides_have_no_effect():
+    assert rides_score([0.9]) == rides_score([0.9, 0.69]) == rides_score([0.9, 0.5, 0.1])
+    assert rides_score([0.9, 0.8]) == pytest.approx(0.9 * 0.95)
+    assert rides_score([0.9, 0.8, 0.7]) == pytest.approx(0.9)
+    assert rides_score([]) == 0

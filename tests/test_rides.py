@@ -32,6 +32,7 @@ def test_rides_are_real_and_different():
     network.streets["natural"] = rng.random(len(network.streets))
     finder, door = finder_for(network), central_door(network)
     riding = finder.riding
+    finder.prepare(np.array([door]), 33_000)
     rides = finder.best_rides(door, 33_000)
     assert len(rides) == 3
     seen = set()

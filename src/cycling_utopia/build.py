@@ -23,7 +23,8 @@ from cycling_utopia.components import (
 from cycling_utopia.connectors import RideRules, RidingNetwork
 from cycling_utopia.network import Network
 from cycling_utopia.osm import load_network
-from cycling_utopia.rides import RideFinder, measure_door
+from cycling_utopia.rides import RideFinder, rides_from, score_doors
+from cycling_utopia.score import RIDE_MIX
 from cycling_utopia.traffic import LEVELS, estimate_traffic
 
 PROCESSED = ROOT / "data/processed"
@@ -79,11 +80,13 @@ def pick_doors(network: Network, n: int = N_DOORS, seed: int = SEED) -> np.ndarr
     return np.random.default_rng(seed).choice(options, size=n, replace=False)
 
 
-def score_level(network: Network, doors: np.ndarray, level: str, rules: RideRules) -> pd.DataFrame:
-    riding = RidingNetwork(network, network.streets[f"cars_{level}"].to_numpy(), rules)
+def find_rides(network: Network, doors: np.ndarray, level: str, ride_m: float) -> pd.DataFrame:
+    riding = RidingNetwork(network, network.streets[f"cars_{level}"].to_numpy(), RideRules())
     finder = RideFinder(riding)
-    rows = [{"door": int(d), "traffic": level, **measure_door(finder, d)} for d in doors]
-    return pd.DataFrame(rows)
+    finder.prepare(doors, ride_m)
+    return pd.DataFrame(row for d in doors for row in rides_from(finder, d, ride_m)).assign(
+        traffic=level
+    )
 
 
 def build(area: Area) -> pd.DataFrame:
@@ -96,11 +99,21 @@ def build(area: Area) -> pd.DataFrame:
     network.nodes.attrs["centre"] = to_metres.transform(area.lon, area.lat)
     doors = pick_doors(network)
     with timed(log, "doors"):
-        # One job per traffic level and half of the doors.
-        jobs = [(level, part) for level in LEVELS for part in np.array_split(doors, 2)]
+        # Long rides take most of the time, so start them first and split them.
+        parts = {ride_m: 2 if ride_m == max(RIDE_MIX) else 1 for ride_m in RIDE_MIX}
+        jobs = [
+            (part, level, ride_m)
+            for ride_m in sorted(RIDE_MIX, reverse=True)
+            for level in LEVELS
+            for part in np.array_split(doors, parts[ride_m])
+        ]
         with ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn")) as pool:
-            tasks = [pool.submit(score_level, network, p, lv, RideRules()) for lv, p in jobs]
-            result = pd.concat([t.result() for t in tasks], ignore_index=True)
+            tasks = [pool.submit(find_rides, network, *job) for job in jobs]
+            rides = pd.concat([t.result() for t in tasks], ignore_index=True)
+    result = pd.concat(
+        score_doors(rides[rides["traffic"] == level], doors).assign(traffic=level)
+        for level in LEVELS
+    )
     log["streets"] = len(network.streets)
     log["nodes"] = network.n_nodes
     log["road_km"] = round(network.streets["length"].sum() / 1000)
@@ -109,6 +122,7 @@ def build(area: Area) -> pd.DataFrame:
     children = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     log["peak_gb_one_process"] = round(max(own, children) / 1e9, 2)
     PROCESSED.mkdir(parents=True, exist_ok=True)
+    rides.to_parquet(PROCESSED / f"{area.name}-rides.parquet")
     result.to_parquet(PROCESSED / f"{area.name}.parquet")
     (PROCESSED / f"{area.name}.log.json").write_text(json.dumps(log, indent=2))
     return result

@@ -118,6 +118,16 @@ The author's reasons for the valley's rating: heavy traffic, depressing scenery 
 
 **Prediction, before running:** Woodside stays above 0.85. The valley falls, but may not reach 0.3, because a geometric mean with a 0.05 floor squeezes scores upward and its rides may reach the hills.
 
+## Version 4: poor extra rides don't count
+
+Written **after** seeing version 3 scores for Woodside and the valley, at the author's request: a zigzag around Redwood City streets "should not have any impact on the score". Version 3 averaged the best three rides equally, so a poor third ride lowered a good place. Atlanta has still not been run. Version 3 is the git tag `scoring-v3`.
+
+- For each ride length, a door scores its **best ride**, times a variety factor: 0.90 if no other ride is worth doing, 0.95 with one other, 1.00 with two.
+- Another ride is worth doing if it scores **at least 0.70** by itself and at least half its km are not on a better ride. Below that it has no effect at all.
+- The factors follow the author's 95 out of 100 for Woodside, where having two or three ways up the hill was the only downside. The 0.70 is a judgment.
+- Component scores shown for a place are those of the best rides.
+- Finding the rides, the components, anchors and weights are unchanged.
+
 ## Change log
 
 - 2026-12-21: first version, before any real data was downloaded.
@@ -128,3 +138,4 @@ The author's reasons for the valley's rating: heavy traffic, depressing scenery 
 - 2026-12-21: version 2 results, middle traffic (low, high): Woodside 0.89 (0.94, 0.82), San Fernando Valley 0.73 (0.80, 0.58). The order is right, but the valley is far too high for a place the author rates 3 out of 10 or lower. Atlanta not run. The valley has now been seen too, so any further rule change is also after the fact.
 - 2026-12-21, **after seeing version 2 scores for Woodside and the valley**: version 3, described above.
 - 2026-12-21: version 3 results, middle traffic (low, high): Woodside 0.77 (0.88, 0.56), San Fernando Valley 0.39 (0.56, 0.25). The valley fell for the author's reasons: quiet riding 0.43, scenery 0.13, flow 0.20. The prediction that Woodside would stay above 0.85 was wrong. Atlanta not run.
+- 2026-12-21, **after seeing version 3 scores**: version 4, described above.

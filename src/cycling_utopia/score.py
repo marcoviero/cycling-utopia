@@ -37,6 +37,18 @@ def flow_score(stops_per_km):
     return scale(stops_per_km, 3.0, 0.2)
 
 
+WORTH_RIDING = 0.70
+VARIETY = (0.90, 0.95, 1.00)  # with 0, 1 or 2 other rides worth doing
+
+
+def rides_score(values: list[float]) -> float:
+    """One door's score at one ride length, from its different rides, best first."""
+    if not values:
+        return 0.0
+    others = sum(value >= WORTH_RIDING for value in values[1:])
+    return values[0] * VARIETY[min(others, len(VARIETY) - 1)]
+
+
 def total_scores(parts: Mapping[str, np.ndarray], weights: Mapping[str, float] = WEIGHTS):
     """Weighted geometric mean, so one weak component costs more than in an average."""
     if set(parts) != set(weights):

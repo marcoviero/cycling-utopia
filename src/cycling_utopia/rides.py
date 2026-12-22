@@ -23,7 +23,7 @@ CLIMB_GRADE, CLIMB_DIP_M = 0.03, 10
 
 # Ways to look for routes: how strongly to avoid dull roads, and the extra cost of a busy metre.
 SEARCHES = ((None, 2), (0, 2), (0, 20), (3, 2), (3, 20), (10, 20))
-MEASURES = ("length", "effort", "busy", "rise", "scenery", "days", "stops")
+MEASURES = ("length", "effort", "busy", "rise", "scenery", "days", "stops", "natural")
 
 # OSM classes from small to big, for working out who has to stop.
 RANK = {
@@ -92,6 +92,7 @@ def arc_measures(riding: RidingNetwork) -> np.ndarray:
         "scenery": length * scenery[street],
         "days": length * s["rideable_days"].to_numpy(float)[street],
         "stops": expected_stops(riding),
+        "natural": length * (s["natural"].to_numpy(float)[street] > 0.5),  # reported, not scored
     }
     return np.column_stack([columns[name] for name in MEASURES])
 
@@ -146,20 +147,32 @@ class RideFinder:
         alone = column | {"stops": column["stops"] * length / np.maximum(length, 300)}
         slope = np.where(length > 30, column["rise"] / np.maximum(length, 1) * 1000, 0)
         appeal = score.total_scores(ride_scores(alone, slope * 4), weights)
-        self.out_routers, self.back_routers = [], []
+        self.costs = []
         for dullness, busy in SEARCHES:
             cost = (
                 length if dullness is None else column["effort"] + dullness * (1 - appeal) * length
             )
-            cost = cost + busy * column["busy"]
-            self.out_routers.append(Router(n, riding.arcs, cost))
-            self.back_routers.append(Router(n, riding.arcs.reversed(), cost))
+            self.costs.append(cost + busy * column["busy"])
+        self.routers: dict = {}
+
+    def prepare(self, doors: np.ndarray, ride_m: float) -> None:
+        """Set up the searches for some doors. No ride gets farther away than half its length."""
+        riding, n = self.riding, self.riding.network.n_nodes
+        middle = self.xy[doors].mean(axis=0)
+        spread = np.hypot(*(self.xy[doors] - middle).T).max()
+        near = np.hypot(*(self.xy - middle).T) <= ride_m / 2 + spread
+        keep = near[riding.arcs.tail] & near[riding.arcs.head]
+        self.routers[ride_m] = [
+            [Router(n, arcs, cost, keep) for cost in self.costs]
+            for arcs in (riding.arcs, riding.arcs.reversed())
+        ]
 
     def best_rides(self, door: int, ride_m: float) -> list[Ride]:
         """Up to N_RIDES good rides that are at least half different, best first."""
         near = np.flatnonzero(np.hypot(*(self.xy - self.xy[door]).T) <= ride_m / 2)
-        out_trees = [router.tree(door) for router in self.out_routers]
-        back_trees = [router.tree(door) for router in self.back_routers]
+        out_trees, back_trees = (
+            [router.tree(door) for router in routers] for routers in self.routers[ride_m]
+        )
         out = [tree.total(self.measures)[near] for tree in out_trees]
         back = [tree.total(self.measures)[near] for tree in back_trees]
         found = []
@@ -202,6 +215,7 @@ class RideFinder:
         climb = biggest_climb(z, self.riding.length[arcs.street[path]])
         parts = {k: float(v) for k, v in ride_scores(totals, climb).items()}
         km = totals["length"] / 1000
+        turn_door = arcs.tail[path[0]]
         raw = {
             "ride_km": km,
             "ease": totals["length"] / totals["effort"],
@@ -210,6 +224,9 @@ class RideFinder:
             "stops_per_km": totals["stops"] / km,
             "days": totals["days"] / totals["length"],
             "busy_m": totals["busy"],
+            "natural_share": totals["natural"] / totals["length"],
+            "farthest_km": np.hypot(*(self.xy[arcs.head[path]] - self.xy[turn_door]).T).max()
+            / 1000,
         }
         return Ride(path, parts, raw, score.total_score(parts, self.weights))
 
@@ -227,19 +244,26 @@ def pick_different(rides: list[Ride], riding: RidingNetwork) -> list[Ride]:
     return chosen
 
 
-def measure_door(finder: RideFinder, door: int) -> dict[str, float]:
-    """Component scores and total for one door. A ride that can't be found scores 0."""
-    parts, raw = dict.fromkeys(finder.weights, 0.0), {}
-    for ride_m, share in score.RIDE_MIX.items():
-        rides = finder.best_rides(door, ride_m)
-        raw["rides_found"] = raw.get("rides_found", 0) + len(rides)
-        for ride in rides:
-            for name, value in ride.parts.items():
-                parts[name] += share * value / N_RIDES
-            for name, value in ride.raw.items():
-                raw[name] = raw.get(name, 0.0) + share * value / N_RIDES
-    return {
-        "total": score.total_score(parts, finder.weights),
-        **{f"score_{name}": value for name, value in parts.items()},
-        **raw,
-    }
+def rides_from(finder: RideFinder, door: int, ride_m: float) -> list[dict]:
+    """One row per ride."""
+    return [
+        {"door": int(door), "ride_m": ride_m, "rank": rank, "value": ride.value, **ride.parts}
+        | ride.raw
+        for rank, ride in enumerate(finder.best_rides(door, ride_m), start=1)
+    ]
+
+
+def score_doors(rides: pd.DataFrame, doors, weights: dict = score.WEIGHTS) -> pd.DataFrame:
+    """Total and best-ride component scores for each door, from its saved rides."""
+    rows = []
+    for door in doors:
+        row = dict.fromkeys(("total", *weights), 0.0) | {"door": door, "worth_riding": 0}
+        for ride_m, share in score.RIDE_MIX.items():
+            own = rides[(rides["door"] == door) & (rides["ride_m"] == ride_m)].sort_values("rank")
+            if len(own):
+                row["total"] += share * score.rides_score(own["value"].tolist())
+                row["worth_riding"] += int((own["value"] >= score.WORTH_RIDING).sum())
+                for name in weights:
+                    row[name] += share * own[name].iloc[0]
+        rows.append(row)
+    return pd.DataFrame(rows)
