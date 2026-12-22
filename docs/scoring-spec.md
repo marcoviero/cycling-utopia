@@ -170,3 +170,4 @@ Written **after** seeing scores for Woodside, the valley and Atlanta. All three 
   - Test 2 (reason) **passes** with quiet riding in place of quiet reach: Woodside 0.76, Atlanta 0.78, valley 0.55.
 - 2026-12-21, **after seeing Atlanta**: version 5, described above.
 - 2026-12-21: fixed the held-out Portland area before anything there was scored: the same 4 km core, centred on 45.540, -122.630, in Northeast Portland. The place stays locked.
+- 2026-12-21: version 5 results, middle (low, high): Woodside 0.90 (0.91, 0.70), Atlanta 0.69 (0.77, 0.61), San Fernando Valley 0.51 (0.59, 0.43). The full order now holds in all 1,000 runs of test 1, with the same limits as before. This is not independent evidence, because the rule was changed after seeing all three places. The valley moved further from the author's 3 out of 10 or lower.
