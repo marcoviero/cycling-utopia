@@ -127,3 +127,4 @@ The author's reasons for the valley's rating: heavy traffic, depressing scenery 
 - 2026-12-21, **after seeing Woodside's version 1 score**: version 2, described above.
 - 2026-12-21: version 2 results, middle traffic (low, high): Woodside 0.89 (0.94, 0.82), San Fernando Valley 0.73 (0.80, 0.58). The order is right, but the valley is far too high for a place the author rates 3 out of 10 or lower. Atlanta not run. The valley has now been seen too, so any further rule change is also after the fact.
 - 2026-12-21, **after seeing version 2 scores for Woodside and the valley**: version 3, described above.
+- 2026-12-21: version 3 results, middle traffic (low, high): Woodside 0.77 (0.88, 0.56), San Fernando Valley 0.39 (0.56, 0.25). The valley fell for the author's reasons: quiet riding 0.43, scenery 0.13, flow 0.20. The prediction that Woodside would stay above 0.85 was wrong. Atlanta not run.
