@@ -138,7 +138,6 @@ class RideFinder:
     def __init__(self, riding: RidingNetwork, weights: dict = score.WEIGHTS):
         self.riding, self.weights = riding, weights
         self.measures = arc_measures(riding)
-        n = riding.network.n_nodes
         self.z = riding.network.nodes["z"].to_numpy(float)
         self.xy = riding.network.nodes[["x", "y"]].to_numpy(float)
         column = dict(zip(MEASURES, self.measures.T, strict=True))
