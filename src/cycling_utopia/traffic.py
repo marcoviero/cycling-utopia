@@ -5,10 +5,13 @@ as a car route between places people live. The table values are judgments, not m
 Step 3 of milestone 1 checks them against real counts.
 """
 
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
+
 import numpy as np
 import pandas as pd
 
-from cycling_utopia.network import Network, make_arcs, shortest_tree
+from cycling_utopia.network import Network, Router, make_arcs
 
 LEVELS = ("low", "middle", "high")
 
@@ -45,7 +48,7 @@ DRIVING_MPH = {
 }  # fmt: skip
 
 CAR_TRIPS_PER_PERSON = 2.5
-TRIP_SCALE_M = 10_000  # trips thin out by a factor of e every 10 km
+TRIP_SCALE_M = 6_000  # trips thin out by a factor of e every 6 km (see docs/scoring-spec.md)
 FLOW_RANGE = (0.5, 1.0, 2.0)  # the low, middle and high reading of the estimated flow
 
 
@@ -70,7 +73,9 @@ def table_traffic(streets: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(values * factor[:, None], columns=list(LEVELS), index=streets.index)
 
 
-def shortcut_flow(network: Network, max_origins: int = 400, seed: int = 0) -> np.ndarray:
+def shortcut_flow(
+    network: Network, max_origins: int = 400, seed: int = 0, workers: int = 1
+) -> np.ndarray:
     """Cars per day if everyone drives the fastest route to places near and far.
 
     Each origin sends its trips to other populated nodes, in proportion to their population and
@@ -91,14 +96,27 @@ def shortcut_flow(network: Network, max_origins: int = 400, seed: int = 0) -> np
         origins = rng.choice(origins, size=max_origins, p=share)
         trips = np.full(max_origins, trips.sum() / max_origins)
 
+    if workers == 1:
+        return _load_trips(network, origins, trips)
+    parts = zip(np.array_split(origins, workers), np.array_split(trips, workers), strict=True)
+    with ProcessPoolExecutor(workers, mp_context=get_context("spawn")) as pool:
+        tasks = [pool.submit(_load_trips, network, *part) for part in parts]
+        return sum((task.result() for task in tasks), flow)
+
+
+def _load_trips(network: Network, origins: np.ndarray, trips: np.ndarray) -> np.ndarray:
+    s = network.streets
+    flow = np.zeros(len(s))
+    population = network.nodes["population"].to_numpy(float)
     arcs = make_arcs(network, s["car_ok"].to_numpy(bool))
     mph = base_class(s["highway"]).map(DRIVING_MPH).fillna(25).to_numpy(float)
     mph = np.where(s["speed_mph"].notna(), s["speed_mph"], mph).astype(float)
     length = s["length"].to_numpy(float)[arcs.street]
     seconds = length / (mph[arcs.street] * 0.44704)
 
+    router = Router(network.n_nodes, arcs, seconds)
     for origin, n_trips in zip(origins, trips):
-        tree = shortest_tree(network.n_nodes, arcs, seconds, origin)
+        tree = router.tree(origin)
         distance = tree.total(length)
         pull = population * np.exp(-distance / TRIP_SCALE_M)
         pull[origin] = 0

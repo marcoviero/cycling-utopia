@@ -8,7 +8,7 @@ import pytest
 from synthetic import arterial_grid, central_door
 
 from cycling_utopia.connectors import RideRules, RidingNetwork
-from cycling_utopia.network import Network, dead_ends, make_arcs, shortest_tree
+from cycling_utopia.network import Network, Router, dead_ends, make_arcs
 from cycling_utopia.traffic import table_traffic
 
 
@@ -21,7 +21,7 @@ def test_parallel_streets_use_the_shorter_one():
     net = network(2, [(0, 1, 500), (0, 1, 300)])
     arcs = make_arcs(net, np.array([True, True]))
     lengths = net.streets["length"].to_numpy(float)[arcs.street]
-    tree = shortest_tree(2, arcs, lengths, 0)
+    tree = Router(2, arcs, lengths).tree(0)
     assert tree.cost[1] == 300
     assert tree.total(lengths)[1] == 300
 

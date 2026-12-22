@@ -80,3 +80,4 @@ Quiet reach counts kilometres of road, and dense suburbs have far more road per 
 - 2026-12-21: first version, before any real data was downloaded.
 - 2026-12-21: definition A may use short busy links at 5 times their length, as the plan intended. Still no real data.
 - 2026-12-21: added "Measuring real places". The author accepted the assumptions above. Road data was downloading; nothing had been scored.
+- 2026-12-21, **after seeing a first Woodside score**: car trips now fade over 6 km instead of 10 km. The reason is traffic counts, not the score. Against 115 rural Caltrans count matches on surface state highways around Woodside, the typical error was a factor of 2.4 at 6 km, 2.9 at 10 km, and 2.8 at 4 and 2.5 km. State highways are not minor roads, so this is weak evidence for the roads that matter most.

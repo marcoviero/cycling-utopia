@@ -59,7 +59,7 @@ def measured_network(area: Area, log: dict) -> Network:
     with timed(log, "weather"):
         add_weather(network, area)
     with timed(log, "traffic"):
-        cars = estimate_traffic(network)
+        cars = estimate_traffic(network, workers=WORKERS)
     for level in LEVELS:
         network.streets[f"cars_{level}"] = cars[level]
     network.streets[[c for c in network.streets if c not in before]].to_parquet(streets_file)

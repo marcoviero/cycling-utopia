@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import igraph as ig
 import numpy as np
 
-from cycling_utopia.network import Arcs, Network, dead_ends, make_arcs, shortest_tree
+from cycling_utopia.network import Network, Router, dead_ends, make_arcs
 
 
 @dataclass(frozen=True)
@@ -49,22 +49,33 @@ class RidingNetwork:
         touches_busy[s.loc[has_cars, ["u", "v"]].to_numpy().ravel()] = True
         self.touches_busy = touches_busy
 
-    def _labels(self, door: int, arcs: Arcs, limit: float) -> tuple[np.ndarray, ...]:
+        self._routers: dict = {}  # filled on first use, then shared by every door
+
+    def _prepare(self, back: bool) -> tuple:
+        if back not in self._routers:
+            arcs = self.arcs.reversed() if back else self.arcs
+            length = self.length[arcs.street]
+            busy_m = np.where(self.busy[arcs.street], length, 0.0)
+            # Charge the crossing on the way out of the junction. The door itself is charged too,
+            # which adds the same 100 m to every route from a door on a busy road.
+            crossing = self.quiet[arcs.street] & self.touches_busy[arcs.tail]
+            effort = length + crossing * self.rules.crossing_m
+            routers = [
+                Router(self.network.n_nodes, arcs, effort + (aversion - 1) * busy_m)
+                for aversion in BUSY_AVERSION
+            ]
+            self._routers[back] = (length, busy_m, effort, routers)
+        return self._routers[back]
+
+    def _labels(self, door: int, back: bool, limit: float) -> tuple[np.ndarray, ...]:
         """Effort, busy metres and length to each node, one row per level of busy aversion.
 
-        Effort is length plus the cost of crossings.
+        Effort is length plus the cost of crossings. With `back`, routes run toward the door.
         """
-        busy_m = np.where(self.busy[arcs.street], self.length[arcs.street], 0.0)
-        # Charge the crossing on the way out of the junction. The door itself is charged too,
-        # which adds the same 100 m to every route from a door on a busy road.
-        crossing = self.quiet[arcs.street] & self.touches_busy[arcs.tail]
-        length = self.length[arcs.street]
-        effort = length + crossing * self.rules.crossing_m
+        length, busy_m, effort, routers = self._prepare(back)
         rows = []
-        for aversion in BUSY_AVERSION:
-            cost = effort + (aversion - 1) * busy_m
-            most = limit + (aversion - 1) * self.rules.busy_budget_m
-            tree = shortest_tree(self.network.n_nodes, arcs, cost, door, limit=most)
+        for aversion, router in zip(BUSY_AVERSION, routers, strict=True):
+            tree = router.tree(door, limit + (aversion - 1) * self.rules.busy_budget_m)
             rows.append([tree.total(effort), tree.total(busy_m), tree.total(length)])
         effort_rows, busy_rows, length_rows = np.array(rows).transpose(1, 0, 2)
         return effort_rows, busy_rows, length_rows
@@ -77,12 +88,12 @@ class RidingNetwork:
         """
         rules, arcs = self.rules, self.arcs
         longest = max(ride_lengths_m)
-        out, out_busy, out_length = self._labels(door, arcs, longest)
-        back, back_busy, _ = self._labels(door, arcs.reversed(), longest)
+        out, out_busy, out_length = self._labels(door, False, longest)
+        back, back_busy, _ = self._labels(door, True, longest)
 
-        direct = shortest_tree(
-            self.network.n_nodes, arcs, self.length[arcs.street], door, limit=longest
-        ).cost
+        if "direct" not in self._routers:
+            self._routers["direct"] = Router(self.network.n_nodes, arcs, self.length[arcs.street])
+        direct = self._routers["direct"].tree(door, longest).cost
         allowed = np.maximum(direct * rules.detour, direct + rules.detour_grace_m)
         quietly = np.where(out_busy <= rules.busy_budget_m, out_length, np.inf).min(axis=0)
         # An unreachable node has inf on both sides, so ask for a finite route as well.

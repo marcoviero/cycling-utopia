@@ -84,32 +84,46 @@ class Tree:
 
     def total(self, arc_values: np.ndarray) -> np.ndarray:
         """Sum a per-arc value along the path to every node (inf where unreachable)."""
-        has_parent = self.arc >= 0
-        total = np.where(has_parent, arc_values[self.arc], 0.0)
-        ancestor = np.where(has_parent, self.parent, np.arange(len(self.arc)))
+        reached = np.flatnonzero(np.isfinite(self.cost))
+        place = np.zeros(len(self.cost), dtype=int)
+        place[reached] = np.arange(len(reached))
+        arc, here = self.arc[reached], np.arange(len(reached))
+        has_parent = arc >= 0
+        total = np.where(has_parent, arc_values[arc], 0.0)
+        ancestor = np.where(has_parent, place[np.maximum(self.parent[reached], 0)], here)
         # Pointer doubling: each pass doubles how far up the tree a node has summed.
         while (ancestor != ancestor[ancestor]).any():
             total = total + total[ancestor]
             ancestor = ancestor[ancestor]
-        return np.where(np.isfinite(self.cost), total, np.inf)
+        result = np.full(len(self.cost), np.inf)
+        result[reached] = total
+        return result
 
 
-def shortest_tree(
-    n_nodes: int, arcs: Arcs, cost: np.ndarray, source: int, limit: float = np.inf
-) -> Tree:
-    cost = np.maximum(cost, MIN_COST)
-    # Keep the cheapest of parallel arcs, because a sparse matrix would add them up.
-    key = arcs.tail.astype(np.int64) * n_nodes + arcs.head
-    order = np.lexsort((cost, key))
-    keys, first = np.unique(key[order], return_index=True)
-    best = order[first]
-    graph = csr_array((cost[best], (arcs.tail[best], arcs.head[best])), shape=(n_nodes, n_nodes))
-    distance, parent = dijkstra(graph, indices=source, return_predecessors=True, limit=limit)
-    arc = np.full(n_nodes, -1)
-    reached = np.flatnonzero(parent >= 0)
-    wanted = parent[reached].astype(np.int64) * n_nodes + reached
-    arc[reached] = best[np.searchsorted(keys, wanted)]
-    return Tree(distance, parent, arc)
+class Router:
+    """Shortest paths over fixed arc costs. Setting up is the slow part, so reuse it."""
+
+    def __init__(self, n_nodes: int, arcs: Arcs, cost: np.ndarray):
+        cost = np.maximum(cost, MIN_COST)
+        self.n_nodes = n_nodes
+        # Keep the cheapest of parallel arcs, because a sparse matrix would add them up.
+        key = arcs.tail.astype(np.int64) * n_nodes + arcs.head
+        order = np.lexsort((cost, key))
+        self.keys, first = np.unique(key[order], return_index=True)
+        self.best = best = order[first]
+        self.graph = csr_array(
+            (cost[best], (arcs.tail[best], arcs.head[best])), shape=(n_nodes, n_nodes)
+        )
+
+    def tree(self, source: int, limit: float = np.inf) -> Tree:
+        distance, parent = dijkstra(
+            self.graph, indices=source, return_predecessors=True, limit=limit
+        )
+        arc = np.full(self.n_nodes, -1)
+        reached = np.flatnonzero(parent >= 0)
+        wanted = parent[reached].astype(np.int64) * self.n_nodes + reached
+        arc[reached] = self.best[np.searchsorted(self.keys, wanted)]
+        return Tree(distance, parent, arc)
 
 
 def dead_ends(network: Network, usable: np.ndarray, min_branch_m: float = 5_000) -> np.ndarray:
@@ -134,24 +148,32 @@ def dead_ends(network: Network, usable: np.ndarray, min_branch_m: float = 5_000)
     block = np.array(rest.connected_components().membership)
     n_blocks = block.max() + 1
     road = np.bincount(block[pairs[~is_bridge, 0]], length[~is_bridge], minlength=n_blocks)
-    forest = ig.Graph(n=n_blocks, edges=block[pairs[bridges]] if len(bridges) else [])
+    ends = block[pairs[bridges]].reshape(-1, 2)
+    forest = ig.Graph(n=n_blocks, edges=ends)
 
-    dead_block = np.zeros(n_blocks, dtype=bool)
+    # Root each tree at its block with most road, so branches hang away from the main network.
+    # Tying all the roots to one extra block lets a single pass cover every tree.
+    trees = np.array(forest.connected_components().membership)
+    by_road = np.lexsort((-road, trees))
+    roots = by_road[np.unique(trees[by_road], return_index=True)[1]]
+    top = n_blocks
+    forest.add_vertices(1)
+    forest.add_edges([(top, int(r)) for r in roots])
+    order, _, parents = forest.bfs(top)
+    parents = np.array(parents)
+    # The bridge above each block: the one whose other end is the block's parent.
+    entry = np.full(n_blocks, -1)
+    for side, other in ((0, 1), (1, 0)):
+        child = parents[ends[:, side]] == ends[:, other]
+        entry[ends[child, side]] = np.flatnonzero(child)
+
+    below = np.append(road, 0.0)
+    below[:n_blocks] += np.where(entry >= 0, length[bridges[entry]] if len(bridges) else 0, 0)
+    for b in reversed(order[1:]):
+        below[parents[b]] += below[b]
+    dead_block = (entry >= 0) & (below[:n_blocks] < min_branch_m)
     dead_bridge = np.zeros(len(bridges), dtype=bool)
-    for component in forest.connected_components():
-        # Root at the block with most road, so branches hang away from the main network.
-        root = max(component, key=lambda b: road[b])
-        order, _, parents = forest.bfs(root)
-        below = road.copy()
-        entry = {}
-        for b in reversed(order[1:]):
-            entry[b] = forest.get_eid(b, parents[b])
-            below[b] += length[bridges[entry[b]]]
-            below[parents[b]] += below[b]
-        for b in order[1:]:
-            if below[b] < min_branch_m:
-                dead_block[b] = True
-                dead_bridge[entry[b]] = True
+    dead_bridge[entry[dead_block]] = True
     dead = dead_block[block[pairs[:, 0]]] & ~is_bridge
     dead[bridges] = dead_bridge
     result[rows] = dead

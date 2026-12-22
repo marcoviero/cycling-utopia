@@ -14,7 +14,7 @@ from scipy.signal import fftconvolve
 from cycling_utopia import score
 from cycling_utopia.areas import RAW, Area
 from cycling_utopia.connectors import RidingNetwork
-from cycling_utopia.network import Network, make_arcs, shortest_tree
+from cycling_utopia.network import Network, Router, make_arcs
 
 STEP_M = 30
 SMOOTH_STEPS = 3  # 90 m
@@ -187,14 +187,16 @@ def find_climbs(riding: RidingNetwork, cell_m: float = 1_000) -> list[Climb]:
          "cy": nodes["y"].to_numpy()[used] // cell_m}
     )  # fmt: skip
     tops = cells.loc[cells.groupby(["cx", "cy"])["z"].idxmax(), "node"]
+    # Losing height costs a lot, so the search prefers roads that only go down from the top.
+    router = Router(network.n_nodes, downhill, length + 200 * lost)
+    lowest = z[used].min()
     climbs = []
     for top in tops:
-        if z[top] - z[used].min() < 20:
+        if z[top] - lowest < 20:
             continue
-        # Losing height costs a lot, so the search prefers roads that only go down from the top.
-        cost = length + 200 * lost
-        limit = CLIMB_MAX_M + 200 * CLIMB_DIP_M
-        tree = shortest_tree(network.n_nodes, downhill, cost, top, limit=limit)
+        # No 3% climb to this top can be longer than its height allows.
+        longest = min(CLIMB_MAX_M, (z[top] - lowest) / CLIMB_GRADE)
+        tree = router.tree(top, limit=longest + 200 * CLIMB_DIP_M)
         far, dip = tree.total(length), tree.total(lost)
         gain = np.where(np.isfinite(far), z[top] - z, -np.inf)
         ok = (dip <= CLIMB_DIP_M) & (gain >= CLIMB_GRADE * far)

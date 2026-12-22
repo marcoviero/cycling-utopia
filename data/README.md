@@ -8,3 +8,16 @@ Everything here except this file is ignored by git, because it is large, separat
 - `personal/`: ride history; never publish this or anything that reveals a home location
 
 For each source added, record its URL, download date, license, and any limits on redistribution or machine learning use.
+
+## Source log
+
+All fetched 2026-12-21. `uv run python -m cycling_utopia.download <area>` fetches everything except the Caltrans counts.
+
+| Source | What | License or terms |
+| --- | --- | --- |
+| [Geofabrik](https://download.geofabrik.de/north-america/us/california.html) | OpenStreetMap, California, 2026-12-20 extract, 1.3 GB, checksum verified | ODbL. Credit OpenStreetMap contributors; share derived databases under ODbL |
+| [USGS 3DEP](https://prd-tnm.s3.amazonaws.com/index.html?prefix=StagedProducts/Elevation/13/TIFF/current/) | Elevation, 1/3 arc-second, window only | No use restrictions |
+| [MRLC NLCD](https://www.mrlc.gov/) | Tree canopy and land cover, 2024, 30 m, window only | Free |
+| [GHSL](https://human-settlement.emergency.copernicus.eu/) | Population 2020, 100 m, R2023A, tile R5_C8 | Reuse with credit |
+| [gridMET](https://www.climatologylab.org/gridmet.html) | Daily rain and temperature, 2016 to 2025, 4 km, window only | CC0 |
+| [Caltrans](https://caltrans-gis.dot.ca.gov/arcgis/rest/services/CHhighway/Traffic_AADT/FeatureServer) | Traffic counts, state highways only, around Woodside. Fetched by hand | Terms not checked yet |
