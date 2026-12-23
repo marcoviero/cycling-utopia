@@ -188,3 +188,11 @@ Written **after** seeing version 5 scores for all three build places, at the aut
 - 2026-12-21, **after seeing version 5 scores**: version 6, described above.
 - 2026-12-21: version 6 results, middle (low, high): Woodside 0.91 (0.91, 0.70), Atlanta 0.68 (0.77, 0.58), San Fernando Valley 0.41 (0.52, 0.28). On the best short rides, 36% of the km are miserable in the valley, 8% in Atlanta and 3% in Woodside. The predictions for Woodside and Atlanta held; the valley narrowly missed (0.41 against below 0.40). The full order holds in all 1,000 runs of test 1, with the same limits as before.
 - 2026-12-21: drew the 60 roads for the author's blind labels, `docs/road-labels.csv`: 5 dead ends, 5 busy roads and 10 quiet through roads per area by the model's reckoning, shuffled. Neither the list nor the form says which is which.
+- 2026-12-23: the author's blind labels are in. **How test 3 will be scored, written before joining them to anything:**
+  - "Can't tell" and blanks are left out. The score is balanced accuracy: the average of the shares of each label that are matched.
+  - Main question, two classes: quiet connector or not. Also reported: all three labels.
+  - *Model*: dead end if on a dead-end branch; else busy if the traffic felt is over 5,000 cars a day; else quiet connector. Middle traffic. This is what ride scores use.
+  - *Definition A*: quiet connector if at most 2,000 cars a day, not on a dead-end branch, and in the top quarter of the area's quiet roads by length for betweenness, estimated from 400 random starting junctions within 14 km of the centre. Two classes only.
+  - *Baseline*, OSM road class alone: every way of calling some set of the smallest classes quiet connectors and the rest not, keeping whichever fits the labels best. Choosing it with the labels in hand favors the baseline.
+  - Test 3 passes if the model or definition A beats the best baseline on the main question. With 60 roads, a gap under about 0.10 is weak evidence, so a bootstrap range is reported.
+  - The roads were drawn to balance the model's own categories, so these scores don't describe typical roads.
