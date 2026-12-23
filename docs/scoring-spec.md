@@ -179,6 +179,14 @@ Written **after** test 3 failed. The rules before this change are the git tag `s
 - No place is rescored, and nothing is unlocked, until the answer is in.
 - The form also asks whether the author sees a center line, parked cars and houses. Those answers are for learning, not for the test.
 
+## Version 8: road type decides in town
+
+Written **after** test 3b failed. All 89 usable labels have been used, so nothing left can test this rule on roads. The rules before this change are the git tag `scoring-v7`. The author approved it, along with freezing the model next.
+
+- In town, residential streets feel easy up to 5,000 cars a day, and bigger streets only up to 1,500. In the country every road keeps the 5,000 limit.
+- This is the last rule change before the freeze. If the order Woodside, Atlanta, San Fernando Valley breaks, work stops and the held-out places stay locked.
+- The road test is reported as failed whatever the held-out places show.
+
 ## Change log
 
 - 2026-12-21: first version, before any real data was downloaded.
@@ -224,3 +232,4 @@ Written **after** test 3 failed. The rules before this change are the git tag `s
   - Of the 30 roads, 2 of 19 residential streets had a center line and 8 of 11 bigger ones did, which is probably why road class does well.
   - Exploratory: "residential, up to 5,000 cars a day, not a dead end" scores 0.75 on the first labels and 0.78 on the new ones. Both sets have now been used, so neither can test another rule.
   - The rules are unchanged, no place has been rescored under version 7, and Pasadena and Portland stay locked.
+- 2026-12-23, **after test 3b failed**: version 8, described above.

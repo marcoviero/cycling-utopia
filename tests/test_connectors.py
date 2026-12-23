@@ -59,9 +59,10 @@ def test_sampled_betweenness_matches_the_exact_answer():
     assert every_start / 2 == pytest.approx(exact)  # each pair is counted from both ends
 
 
-def test_the_same_traffic_is_harder_in_town():
-    net = network(4, [(0, 1, 100), (1, 2, 100), (2, 3, 100)])
-    net.streets["urban"] = [False, True, True]
-    riding = RidingNetwork(net, np.array([3_000, 3_000, 1_400.0]))
-    assert riding.effort[0] == riding.effort[2] == 1
+def test_the_same_traffic_is_harder_on_bigger_streets_in_town():
+    net = network(5, [(0, 1, 100), (1, 2, 100), (2, 3, 100), (3, 4, 100)])
+    net.streets["urban"] = [False, True, True, True]
+    net.streets["highway"] = ["tertiary", "tertiary", "tertiary", "residential"]
+    riding = RidingNetwork(net, np.array([3_000, 3_000, 1_400, 3_000.0]))
+    assert riding.effort[[0, 2, 3]] == pytest.approx(1)
     assert riding.effort[1] > 1

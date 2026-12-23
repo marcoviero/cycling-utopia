@@ -17,7 +17,8 @@ class RideRules:
     """What a rider accepts. docs/scoring-spec.md explains the defaults."""
 
     quiet_max: float = 2_000  # cars per day
-    # Cars per day that feel no worse than an empty road, in the country and in town.
+    # Cars per day that feel no worse than an empty road: in general, and on streets in town that
+    # are bigger than residential, which tend to have a center line.
     easy_max: float = 5_000
     easy_max_town: float = 1_500
     busy_ratio: float = 4  # a road is busy above this many times quiet_max
@@ -43,7 +44,9 @@ class RidingNetwork:
         self.busy = rideable & (felt > busy_min)
         self.usable = rideable & ~self.busy  # quiet or moderate
         # Effort per metre: 1 up to the easy limit, then rising with the log of traffic until busy.
-        easy = np.where(s["urban"].to_numpy(bool), rules.easy_max_town, rules.easy_max)
+        small = s["highway"].isin(["residential", "living_street", "cycleway"])
+        bigger_in_town = (s["urban"].astype(bool) & ~small).to_numpy()
+        easy = np.where(bigger_in_town, rules.easy_max_town, rules.easy_max)
         easy = np.minimum(easy, 0.99 * busy_min)
         share = np.log(np.maximum(felt, 1) / easy) / np.log(busy_min / easy)
         self.effort = 1 + (rules.busy_effort - 1) * np.clip(share, 0, 1)
