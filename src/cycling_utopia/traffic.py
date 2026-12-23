@@ -123,13 +123,8 @@ def _load_trips(network: Network, origins: np.ndarray, trips: np.ndarray) -> np.
         if pull.sum() == 0:
             continue
         load = n_trips * pull / pull.sum()
-        # Pass each node's load to its parent, one layer of the tree at a time, farthest first.
-        hops = tree.total(np.ones(len(length)))
-        reached = np.flatnonzero(tree.arc >= 0)
-        reached = reached[np.argsort(-hops[reached], kind="stable")]
-        for layer in np.split(reached, np.flatnonzero(np.diff(hops[reached])) + 1):
-            np.add.at(load, tree.parent[layer], load[layer])
-        np.add.at(flow, arcs.street[tree.arc[reached]], load[reached])
+        used, cars = tree.carried(load)
+        np.add.at(flow, arcs.street[used], cars)
     # `flow` counts trips leaving home. Trips back are already in it, because each person's daily
     # total covers both directions.
     return flow

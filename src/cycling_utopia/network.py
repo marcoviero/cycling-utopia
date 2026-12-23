@@ -104,6 +104,19 @@ class Tree:
         result[reached] = total
         return result
 
+    def carried(self, load: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Send each node's load back to the source. Returns the arcs used and the load on each."""
+        load = load.astype(float)
+        if not (self.arc >= 0).any():
+            return np.zeros(0, dtype=int), np.zeros(0)
+        hops = self.total(np.ones(self.arc.max() + 1))
+        reached = np.flatnonzero(self.arc >= 0)
+        reached = reached[np.argsort(-hops[reached], kind="stable")]
+        # One layer of the tree at a time, farthest first.
+        for layer in np.split(reached, np.flatnonzero(np.diff(hops[reached])) + 1):
+            np.add.at(load, self.parent[layer], load[layer])
+        return self.arc[reached], load[reached]
+
 
 class Router:
     """Shortest paths over fixed arc costs. Setting up is the slow part, so reuse it."""

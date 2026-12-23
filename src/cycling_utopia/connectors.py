@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import igraph as ig
 import numpy as np
 
-from cycling_utopia.network import Network, dead_ends, make_arcs
+from cycling_utopia.network import Network, Router, dead_ends, make_arcs
 
 
 @dataclass(frozen=True)
@@ -54,14 +54,34 @@ class RidingNetwork:
         for end in ("u", "v"):
             np.maximum.at(self.busiest_at, s[end].to_numpy(), cars)
 
-    def quiet_betweenness(self, near_m: float = 2_000, far_m: float = 15_000) -> np.ndarray:
+    def quiet_betweenness(
+        self,
+        near_m: float = 2_000,
+        far_m: float = 15_000,
+        within: np.ndarray | None = None,
+        sources: np.ndarray | None = None,
+    ) -> np.ndarray:
         """How many quiet paths between points near_m to far_m apart use each quiet street.
 
         Paths may use moderate and busy roads at their higher effort, so only short links pay.
+        On large networks, `within` limits it to some streets and `sources` to some starting nodes.
         """
-        rows = np.flatnonzero(self.usable | self.busy)
+        rideable = self.usable | self.busy
+        rows = np.flatnonzero(rideable if within is None else rideable & within)
         result = np.zeros(len(self.length))
         if len(rows) == 0:
+            return result
+        if sources is not None:
+            chosen = np.zeros(len(self.length), bool)
+            chosen[rows] = True
+            arcs = make_arcs(self.network, chosen, obey_oneway=False)
+            cost = (self.length * self.effort)[arcs.street]
+            router = Router(self.network.n_nodes, arcs, cost)
+            for source in sources:
+                tree = router.tree(source, limit=far_m)
+                used, paths = tree.carried(np.isfinite(tree.cost) & (tree.cost > near_m))
+                np.add.at(result, arcs.street[used], paths)
+            result[~self.quiet] = 0
             return result
         pairs = self.network.streets[["u", "v"]].to_numpy()[rows]
         graph = ig.Graph(n=self.network.n_nodes, edges=pairs)

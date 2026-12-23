@@ -196,3 +196,7 @@ Written **after** seeing version 5 scores for all three build places, at the aut
   - *Baseline*, OSM road class alone: every way of calling some set of the smallest classes quiet connectors and the rest not, keeping whichever fits the labels best. Choosing it with the labels in hand favors the baseline.
   - Test 3 passes if the model or definition A beats the best baseline on the main question. With 60 roads, a gap under about 0.10 is weak evidence, so a bootstrap range is reported.
   - The roads were drawn to balance the model's own categories, so these scores don't describe typical roads.
+- 2026-12-23: **Test 3 fails.** On 59 labeled roads, quiet connector or not: model 0.65, definition A 0.52, best road class rule 0.69 (only residential streets are connectors). The model's lead over road class has a 90% range of -0.19 to +0.09, so the two can't be told apart; definition A is clearly worse. By area the model scores 0.82 in the valley, 0.77 around Woodside and 0.45 in Atlanta.
+  - It finds 9 of 10 dead ends. Its main error is 13 of 26 busy roads called quiet connectors, mostly tertiary streets in town with about 1,300 to 3,900 cars a day.
+  - Exploratory, after joining: a single cut-off of 1,500 cars a day instead of 5,000 would score 0.77. That was chosen with the labels in hand, so it is a lead to test on new labels, not a result. It also conflicts with the author's view of Kings Mountain Road at about 4,800.
+  - The rules are unchanged. Pasadena and Portland stay locked.

@@ -45,3 +45,14 @@ def test_effort_by_traffic():
     assert 1 < riding.effort[2] < 5
     assert riding.effort[3] == pytest.approx(5)
     assert riding.busy.tolist() == [False, False, False, True, False]
+
+
+def test_sampled_betweenness_matches_the_exact_answer():
+    rng = np.random.default_rng(3)
+    pairs = [(i, j) for i in range(60) for j in range(i + 1, 60) if rng.random() < 0.06]
+    net = network(60, [(i, j, rng.uniform(500, 4_000)) for i, j in pairs])
+    riding = RidingNetwork(net, rng.choice([500, 6_000, 20_000], len(pairs)).astype(float))
+    exact = riding.quiet_betweenness()
+    every_start = riding.quiet_betweenness(sources=np.arange(60))
+    assert exact.max() > 0
+    assert every_start / 2 == pytest.approx(exact)  # each pair is counted from both ends
