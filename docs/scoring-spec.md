@@ -163,6 +163,22 @@ Written **after** seeing version 5 scores for all three build places, at the aut
 
 **Prediction, before running:** the valley falls below 0.40, Woodside stays above 0.80, and Atlanta moves by less than 0.05.
 
+## Version 7: a lower traffic limit in town
+
+Written **after** test 3 failed. The rules before this change are the git tag `scoring-v6`.
+
+- Traffic feels like an empty road up to **1,500 cars a day in town** and still 5,000 in the country. In town means the urban flag already in use: over 500 people per square km within 1 km. Above the limit, effort rises to 5 at 8,000 as before, and the km counts as miserable.
+- The author judged the labeled roads by looks: a yellow center line and parked cars seemed intense, and houses suggested quiet. OSM can't supply those. In the three areas, lane markings are tagged on 1 to 5% of streets and parking on 0 to 9%. Traffic stands in for them.
+- The 1,500 came from the first 60 labels, so those can't test it.
+
+**Test 3b, on 30 new roads** (10 per area, mostly in-town streets with moderate traffic), decided before drawing them:
+
+- Quiet connector or not, by balanced accuracy, with "can't tell" left out, as before. The model's three-way rule is unchanged except for the new limit.
+- The baseline is now fixed: residential streets are connectors and nothing else is. That was the best road class rule on the first labels.
+- It passes if the model scores higher than the baseline. The 90% bootstrap range is reported with it.
+- No place is rescored, and nothing is unlocked, until the answer is in.
+- The form also asks whether the author sees a center line, parked cars and houses. Those answers are for learning, not for the test.
+
 ## Change log
 
 - 2026-12-21: first version, before any real data was downloaded.
@@ -200,3 +216,4 @@ Written **after** seeing version 5 scores for all three build places, at the aut
   - It finds 9 of 10 dead ends. Its main error is 13 of 26 busy roads called quiet connectors, mostly tertiary streets in town with about 1,300 to 3,900 cars a day.
   - Exploratory, after joining: a single cut-off of 1,500 cars a day instead of 5,000 would score 0.77. That was chosen with the labels in hand, so it is a lead to test on new labels, not a result. It also conflicts with the author's view of Kings Mountain Road at about 4,800.
   - The rules are unchanged. Pasadena and Portland stay locked.
+- 2026-12-23, **after test 3 failed**: version 7 and test 3b, described above.

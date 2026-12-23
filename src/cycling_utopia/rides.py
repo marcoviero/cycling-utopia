@@ -87,7 +87,7 @@ def arc_measures(riding: RidingNetwork) -> np.ndarray:
     scenery = score.scenery_score(canopy, s["natural"].to_numpy(float))
     scenery = scenery * (1 - s["hard_land"].to_numpy(float))
     bleak = (s["paved_land"].to_numpy(float) >= 0.5) & (canopy < 0.15)
-    miserable = bleak | (riding.effort > 1)  # effort rises above 1 at 5,000 cars a day
+    miserable = bleak | (riding.effort > 1)  # effort is above 1 past the easy limit
     columns = {
         "length": length,
         "effort": length * riding.effort[street] + crossing,

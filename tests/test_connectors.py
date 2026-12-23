@@ -40,6 +40,7 @@ def test_road_between_two_large_networks_is_not_a_dead_end():
 def test_effort_by_traffic():
     net = network(6, [(0, 1, 100), (1, 2, 100), (2, 3, 100), (3, 4, 100), (4, 5, 100)])
     net.streets["bike_space"] = [False, False, False, False, True]
+    net.streets["urban"] = False
     riding = RidingNetwork(net, np.array([100, 4_800, 6_500, 20_000, 9_000.0]))
     assert riding.effort[[0, 1, 4]] == pytest.approx(1)
     assert 1 < riding.effort[2] < 5
@@ -56,3 +57,11 @@ def test_sampled_betweenness_matches_the_exact_answer():
     every_start = riding.quiet_betweenness(sources=np.arange(60))
     assert exact.max() > 0
     assert every_start / 2 == pytest.approx(exact)  # each pair is counted from both ends
+
+
+def test_the_same_traffic_is_harder_in_town():
+    net = network(4, [(0, 1, 100), (1, 2, 100), (2, 3, 100)])
+    net.streets["urban"] = [False, True, True]
+    riding = RidingNetwork(net, np.array([3_000, 3_000, 1_400.0]))
+    assert riding.effort[0] == riding.effort[2] == 1
+    assert riding.effort[1] > 1
