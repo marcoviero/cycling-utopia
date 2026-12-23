@@ -13,6 +13,7 @@ from multiprocessing import get_context
 
 import numpy as np
 import pandas as pd
+from pyproj import Transformer
 
 from cycling_utopia.areas import CORE_RADIUS_M, INTERIM, ROOT, Area, get_area
 from cycling_utopia.components import (
@@ -69,8 +70,8 @@ def measured_network(area: Area, log: dict) -> Network:
     return network
 
 
-def pick_doors(network: Network, n: int = N_DOORS, seed: int = SEED) -> np.ndarray:
-    """Random junctions of residential streets inside the core."""
+def residential_junctions(network: Network) -> np.ndarray:
+    """Junctions of residential streets inside the core: everywhere a door may be."""
     s = network.streets
     ends = s.loc[s["highway"].eq("residential") & s["public"], ["u", "v"]].to_numpy().ravel()
     all_ends = s.loc[s["is_road"], ["u", "v"]].to_numpy().ravel()
@@ -78,7 +79,11 @@ def pick_doors(network: Network, n: int = N_DOORS, seed: int = SEED) -> np.ndarr
     # Node positions are metres from the projection's origin, so compare with the area's centre.
     x0, y0 = network.nodes.attrs["centre"]
     inside = np.hypot(network.nodes["x"] - x0, network.nodes["y"] - y0) <= CORE_RADIUS_M
-    options = np.flatnonzero((count >= 3) & np.isin(np.arange(len(count)), ends) & inside)
+    return np.flatnonzero((count >= 3) & np.isin(np.arange(len(count)), ends) & inside)
+
+
+def pick_doors(network: Network, n: int = N_DOORS, seed: int = SEED) -> np.ndarray:
+    options = residential_junctions(network)
     return np.random.default_rng(seed).choice(options, size=n, replace=False)
 
 
@@ -91,11 +96,8 @@ def find_rides(network: Network, doors: np.ndarray, level: str, ride_m: float) -
     )
 
 
-def build(area: Area) -> pd.DataFrame:
-    from pyproj import Transformer
-
-    print(area.name)
-    log: dict = {}
+def ready_network(area: Area, log: dict) -> Network:
+    """The measured network with land cover and published traffic, ready to search for rides."""
     network = measured_network(area, log)
     with timed(log, "built-up land"):
         add_built_up(network, area)
@@ -103,6 +105,13 @@ def build(area: Area) -> pd.DataFrame:
         use_counts(network, hpms_traffic(network, area))
     to_metres = Transformer.from_crs(4326, area.utm, always_xy=True)
     network.nodes.attrs["centre"] = to_metres.transform(area.lon, area.lat)
+    return network
+
+
+def build(area: Area) -> pd.DataFrame:
+    print(area.name)
+    log: dict = {}
+    network = ready_network(area, log)
     doors = pick_doors(network)
     with timed(log, "doors"):
         # Long rides take most of the time, so start them first and split them.

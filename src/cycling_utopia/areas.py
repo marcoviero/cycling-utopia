@@ -1,4 +1,8 @@
-"""The places in milestone 1, and the lock on the two that are held out."""
+"""The places in milestone 1, and a lock for any that are held out.
+
+Pasadena and Portland were held out until 2026-12-23, when each was scored once from the commit
+tagged `model-frozen`. They are open now. New test places belong in HELD_OUT until they are used.
+"""
 
 import subprocess
 from dataclasses import dataclass
@@ -36,15 +40,11 @@ _BUILD = {
         Area("woodside", 37.445, -122.245, "california", 32610, "R5_C8"),
         Area("atlanta", 33.775, -84.345, "georgia", 32616, "R5_C11"),
         Area("san-fernando-valley", 34.195, -118.490, "california", 32611, "R5_C8"),
-    ]
-}
-HELD_OUT = {
-    a.name: a
-    for a in [
         Area("pasadena", 34.175, -118.150, "california", 32611, "R5_C8"),
         Area("portland", 45.540, -122.630, "oregon", 32610, "R4_C9"),
     ]
 }
+HELD_OUT: dict[str, Area] = {}
 
 
 class HeldOutError(RuntimeError):
