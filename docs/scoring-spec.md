@@ -233,3 +233,7 @@ Written **after** test 3b failed. All 89 usable labels have been used, so nothin
   - Exploratory: "residential, up to 5,000 cars a day, not a dead end" scores 0.75 on the first labels and 0.78 on the new ones. Both sets have now been used, so neither can test another rule.
   - The rules are unchanged, no place has been rescored under version 7, and Pasadena and Portland stay locked.
 - 2026-12-23, **after test 3b failed**: version 8, described above.
+- 2026-12-23: version 8 results, middle (low, high): Woodside 0.87 (0.91, 0.73), Atlanta 0.59 (0.73, 0.56), San Fernando Valley 0.34 (0.44, 0.22). The full order holds in all 1,000 runs of test 1, with the same limits as before.
+- 2026-12-23: **model frozen**, git tag `model-frozen`. Pasadena and Portland are scored once from that commit. Test 4 as fixed at the start: Pasadena within 0.10 of Atlanta, so 0.49 to 0.69; Portland below Woodside and Atlanta, and below Atlanta on climbing, flow and rideable days.
+  - Prediction for Pasadena: 0.50, just inside the range. It has mountains close by, but wide streets, many stops and little shade between.
+  - Prediction for Portland: 0.55, below Atlanta. Rideable days will be its weakest part. The climbing condition will probably fail, because the hills west of the river are in reach and are bigger than anything in Atlanta.

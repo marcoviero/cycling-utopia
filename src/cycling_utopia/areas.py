@@ -38,7 +38,13 @@ _BUILD = {
         Area("san-fernando-valley", 34.195, -118.490, "california", 32611, "R5_C8"),
     ]
 }
-HELD_OUT = ("pasadena", "portland")
+HELD_OUT = {
+    a.name: a
+    for a in [
+        Area("pasadena", 34.175, -118.150, "california", 32611, "R5_C8"),
+        Area("portland", 45.540, -122.630, "oregon", 32610, "R4_C9"),
+    ]
+}
 
 
 class HeldOutError(RuntimeError):
@@ -60,5 +66,5 @@ def get_area(name: str) -> Area:
     if name in HELD_OUT:
         if not model_is_frozen():
             raise HeldOutError(f"{name} is held out until the model is tagged {FROZEN_TAG}")
-        raise NotImplementedError(f"{name} is unlocked but has no definition yet")
+        return HELD_OUT[name]
     return _BUILD[name]
