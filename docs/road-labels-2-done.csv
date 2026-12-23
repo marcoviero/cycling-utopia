@@ -1,0 +1,31 @@
+id,label,center_line,parked_cars,houses
+s01,quiet connector,0,1,1
+s02,quiet connector,1,0,0
+s03,quiet connector,1,0,0
+s04,quiet connector,0,1,1
+s05,quiet connector,1,1,0
+s06,quiet connector,0,0,1
+s07,quiet connector,1,0,1
+s08,quiet connector,0,0,1
+s09,quiet connector,0,0,0
+s10,quiet connector,0,0,1
+s11,busy,1,0,0
+s12,busy,1,0,0
+s13,quiet connector,0,0,1
+s14,busy,1,0,0
+s15,quiet connector,0,0,0
+s16,quiet connector,0,0,0
+s17,quiet connector,0,0,0
+s18,quiet connector,0,0,0
+s19,quiet connector,0,0,0
+s20,can't tell,1,0,0
+s21,quiet connector,0,1,1
+s22,quiet connector,0,1,1
+s23,busy,1,0,0
+s24,busy,1,0,0
+s25,quiet connector,0,1,1
+s26,quiet connector,0,1,0
+s27,quiet connector,0,0,1
+s28,quiet connector,0,1,1
+s29,quiet connector,0,0,1
+s30,quiet connector,0,1,1

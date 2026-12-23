@@ -218,3 +218,9 @@ Written **after** test 3 failed. The rules before this change are the git tag `s
   - The rules are unchanged. Pasadena and Portland stay locked.
 - 2026-12-23, **after test 3 failed**: version 7 and test 3b, described above.
 - 2026-12-23: on the first 60 roads, which were used to choose it, the version 7 limit scores 0.77 against 0.69 for road class. That is expected and isn't evidence. Drew the 30 new roads for test 3b, `docs/road-labels-2.csv`.
+- 2026-12-23: **Test 3b fails.** On 29 new labeled roads the model scores 0.63 and residential-only 0.78, a lead of -0.33 to +0.00 (90% range). Only 5 of the 29 were labeled busy, so this is a small test, but the direction is clear. The older 5,000 limit does no better than chance on these roads (0.50).
+  - The model wrongly called 8 of 24 quiet connectors busy, on traffic of about 1,700 to 8,200 cars a day.
+  - Looks explain the labels better than traffic does. All 5 busy roads had a yellow center line, against 4 of 24 quiet connectors. The same person judged both at once, so this partly restates the label.
+  - Of the 30 roads, 2 of 19 residential streets had a center line and 8 of 11 bigger ones did, which is probably why road class does well.
+  - Exploratory: "residential, up to 5,000 cars a day, not a dead end" scores 0.75 on the first labels and 0.78 on the new ones. Both sets have now been used, so neither can test another rule.
+  - The rules are unchanged, no place has been rescored under version 7, and Pasadena and Portland stay locked.
