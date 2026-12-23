@@ -24,3 +24,5 @@ All fetched 2026-12-21. `uv run python -m cycling_utopia.download <area>` fetche
 | [FHWA HPMS 2024](https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/HPMS_National_2024_FullJoin_FHWA/FeatureServer) | Daily traffic by road, window only. Published by a US DOT account | No license stated on the layer; terms not confirmed |
 | [City of Los Angeles](https://data.lacity.org/d/94wu-3ps3) | Street counts, mostly 2013 to 2016, used only as a check. Fetched by hand | CC0 |
 | [Geofabrik](https://download.geofabrik.de/north-america/us/georgia.html) | OpenStreetMap, Georgia, checksum verified | ODbL, as above |
+| [Geofabrik](https://download.geofabrik.de/north-america/us/oregon.html) | OpenStreetMap, Oregon, 2026-12-23, checksum verified | ODbL, as above |
+| [GHSL on AWS](https://registry.opendata.aws/ghs-pop/) | Population 2020, tile R4_C9, cut from the global file while the main server was down. Fetched by hand | Reuse with credit |

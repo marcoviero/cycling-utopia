@@ -237,3 +237,13 @@ Written **after** test 3b failed. All 89 usable labels have been used, so nothin
 - 2026-12-23: **model frozen**, git tag `model-frozen`. Pasadena and Portland are scored once from that commit. Test 4 as fixed at the start: Pasadena within 0.10 of Atlanta, so 0.49 to 0.69; Portland below Woodside and Atlanta, and below Atlanta on climbing, flow and rideable days.
   - Prediction for Pasadena: 0.50, just inside the range. It has mountains close by, but wide streets, many stops and little shade between.
   - Prediction for Portland: 0.55, below Atlanta. Rideable days will be its weakest part. The climbing condition will probably fail, because the hills west of the river are in reach and are bigger than anything in Atlanta.
+- 2026-12-23: **Held-out results**, each scored once from the commit tagged `model-frozen`, middle (low, high): Pasadena 0.60 (0.69, 0.47), Portland 0.49 (0.55, 0.45).
+  - Test 4, taken literally, **fails on one of its five conditions**.
+    - Pasadena within 0.10 of Atlanta: **pass**, 0.60 against 0.59. Predicted 0.50.
+    - Portland below Woodside and Atlanta: **pass**, 0.49 against 0.87 and 0.59, and at every traffic level. Predicted 0.55.
+    - Portland below Atlanta on flow: **pass**, 0.28 against 0.44. On rideable days: **pass**, 0.48 against 0.64.
+    - Portland below Atlanta on climbing: **fail**, 0.69 against 0.63, as predicted before the run.
+  - All five places come out in the author's order: Woodside 0.87 (rated 10), Pasadena 0.60 (8), Atlanta 0.59 (8), Portland 0.49 (7), San Fernando Valley 0.34 (3 or lower). Two held-out places from one rider are weak evidence.
+  - The gaps don't match the ratings: places rated 7 and 8 score 0.49 to 0.60. Use the scores to rank, not as marks out of 10.
+  - Portland's population tile came from the European Commission's Amazon copy, because its own server was down. The same copy matched the California tile already in use cell for cell.
+  - Pasadena and Portland are no longer held out. Any later change to the rules needs new places to test it.
