@@ -54,3 +54,6 @@ activities.csv
 .idea/
 .vscode/
 .claude/settings.local.json
+
+# Built by cycling_utopia.map_data
+/site/data.js

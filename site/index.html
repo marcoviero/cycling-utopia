@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>cycling-utopia: where the good rides start</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Where the good rides start</h1>
+  <p>Each hexagon is scored by the best road rides from one home near the middle of it.</p>
+  <nav id="places" aria-label="Places"></nav>
+</header>
+<main>
+  <section id="controls" aria-label="What matters to you">
+    <h2>What matters to you</h2>
+    <div id="sliders"></div>
+    <label class="row"><span>Traffic estimate</span>
+      <select id="level"><option value="low">Low</option><option value="middle" selected>Middle</option><option value="high">High</option></select></label>
+    <button id="reset">Reset</button>
+  </section>
+  <section id="mapbox">
+    <div id="map" role="region" aria-label="Map of hexagons colored by score"></div>
+    <div id="legend"></div>
+    <div id="tip" hidden></div>
+  </section>
+  <section id="detail" aria-live="polite">
+    <h2 id="title"></h2>
+    <p id="headline"></p>
+    <div id="radar"></div>
+    <div id="rides"></div>
+  </section>
+</main>
+<section id="compare">
+  <h2>All five places</h2>
+  <div class="scroll"><table id="table"></table></div>
+  <p class="note">Scores are the median hexagon, so they differ by up to 0.02 from the project's official scores, which use 30 random homes.
+  Atlanta and Pasadena are too close to separate. The range runs from the high to the low traffic estimate.
+  Trust the order more than the numbers: the model was shaped on one rider's view of three of these
+  places, and it fails its own test of spotting quiet connector roads better than road type does.
+  One home stands for a whole hexagon, so a pale one beside dark ones can be bad luck.
+  The sliders re-rank rides already found with the default settings; they don't search for new ones.</p>
+  <p class="note">Roads © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the scored data is
+  available under the <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>. Also USGS 3DEP, NLCD, gridMET, FHWA HPMS and GHSL (European Commission, JRC).</p>
+</section>
+<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
+<script src="data.js"></script>
+<script src="score.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

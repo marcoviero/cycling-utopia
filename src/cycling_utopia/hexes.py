@@ -13,6 +13,8 @@ import numpy as np
 import pandas as pd
 import shapely
 from pyproj import Transformer
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 from cycling_utopia.areas import CORE_RADIUS_M, Area, get_area
 from cycling_utopia.build import PROCESSED, WORKERS, ready_network, residential_junctions
@@ -41,9 +43,18 @@ def corners(x: float, y: float) -> np.ndarray:
     return np.column_stack([x + HEX_RADIUS_M * np.cos(angle), y + HEX_RADIUS_M * np.sin(angle)])
 
 
+def connected(tail: np.ndarray, head: np.ndarray, n: int) -> np.ndarray:
+    """Which nodes can reach the bulk of the network and get back, one-way streets included."""
+    links = coo_matrix((np.ones(len(tail)), (tail, head)), shape=(n, n))
+    _, group = connected_components(links, directed=True, connection="strong")
+    return group == np.bincount(group).argmax()
+
+
 def hex_doors(network: Network, table: pd.DataFrame) -> np.ndarray:
-    """The residential junction nearest each centre, or -1 where the hexagon has none."""
+    """The connected residential junction nearest each centre, or -1 where there is none."""
+    arcs = RidingNetwork(network, network.streets["cars_middle"].to_numpy()).arcs
     options = residential_junctions(network)
+    options = options[connected(arcs.tail, arcs.head, network.n_nodes)[options]]
     xy = network.nodes[["x", "y"]].to_numpy()[options]
     doors = []
     for x, y in table[["x", "y"]].to_numpy():
