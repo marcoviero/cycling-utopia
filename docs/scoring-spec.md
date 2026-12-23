@@ -217,3 +217,4 @@ Written **after** test 3 failed. The rules before this change are the git tag `s
   - Exploratory, after joining: a single cut-off of 1,500 cars a day instead of 5,000 would score 0.77. That was chosen with the labels in hand, so it is a lead to test on new labels, not a result. It also conflicts with the author's view of Kings Mountain Road at about 4,800.
   - The rules are unchanged. Pasadena and Portland stay locked.
 - 2026-12-23, **after test 3 failed**: version 7 and test 3b, described above.
+- 2026-12-23: on the first 60 roads, which were used to choose it, the version 7 limit scores 0.77 against 0.69 for road class. That is expected and isn't evidence. Drew the 30 new roads for test 3b, `docs/road-labels-2.csv`.

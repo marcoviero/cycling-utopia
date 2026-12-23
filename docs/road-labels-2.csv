@@ -1,0 +1,31 @@
+id,area,road,from,to,lat,lon,osm_way
+s01,woodside,William Avenue,1st Avenue,2nd Avenue,37.471848,-122.208766,8938920
+s02,woodside,California Avenue,South California Avenue / Yale Street,Williams Street,37.423811,-122.146914,51544594
+s03,woodside,Welch Road,,Quarry Road,37.436858,-122.172948,396881171
+s04,woodside,Alberni Street,Saratoga Avenue,Westminster Avenue,37.473927,-122.152543,8926736
+s05,woodside,East Bayshore Road,Dumbarton Avenue,Lincoln Street,37.464179,-122.14664,8934708
+s06,woodside,Warwick Street,Finger Avenue,,37.489793,-122.247491,8941708
+s07,woodside,Melendy Drive,Somerset Court,Portofino Drive,37.490449,-122.278338,910291831
+s08,woodside,Erica Way,La Mesa Drive,Escanyo Way,37.3995,-122.197487,8926591
+s09,woodside,Oak Knoll Drive,Lake Boulevard,Acacia Lane,37.466077,-122.262481,8939998
+s10,woodside,Cowper Street,Santa Rita Avenue,Washington Avenue,37.435624,-122.13909,413708213
+s11,atlanta,Jesse Hill Junior Drive,,,33.756652,-84.380232,989914212
+s12,atlanta,Ormond Street Southwest,Crew Street Southwest,Pollard Boulevard Southwest,33.731791,-84.390177,740745958
+s13,atlanta,Greenland Drive Northeast,Courtenay Drive Northeast,Hillpine Drive Northeast,33.791507,-84.361212,9248542
+s14,atlanta,West Peachtree Street Northwest,North Avenue Northeast / North Avenue Northwest,Ponce de Leon Avenue Northeast / Ponce de Leon Avenue Northwest,33.771795,-84.387393,44450082
+s15,atlanta,Wee Kirk Road Southeast,,Apache Trail Southeast,33.700197,-84.313284,9166976
+s16,atlanta,Edgemore Drive Southeast,Shadowridge Drive Southeast,Stokeswood Avenue Southeast,33.726042,-84.34421,9191617
+s17,atlanta,Curtis Drive Northeast,,,33.842881,-84.338521,9185649
+s18,atlanta,Ellen Street Northwest,,Alma Street Northwest,33.803886,-84.445187,9274092
+s19,atlanta,Rosser Street Southwest,Fair Street Southwest,Westview Drive Southwest,33.748095,-84.424344,9253279
+s20,atlanta,Andrew Young International Boulevard,State Farm Drive,Marietta Street Northwest,33.758129,-84.395653,54032245
+s21,san-fernando-valley,Langdon Avenue,Peach Avenue,San Jose Street,34.260314,-118.469444,855820565
+s22,san-fernando-valley,Varna Avenue,Strathern Street,Willard Street,34.217066,-118.42472,13305416
+s23,san-fernando-valley,Lassen Street,,Kester Avenue,34.249978,-118.457499,140171171
+s24,san-fernando-valley,Mountaingate Drive,,,34.107035,-118.489013,357540757
+s25,san-fernando-valley,Londelius Street,Penfield Avenue,Quakertown Avenue,34.229164,-118.56944,13449713
+s26,san-fernando-valley,Titus Street,,,34.219762,-118.450847,499707715
+s27,san-fernando-valley,Orion Avenue,Leadwell Street,Valerio Street,34.20441,-118.470579,13372287
+s28,san-fernando-valley,Hatteras Street,Matilija Avenue,Cantaloupe Avenue,34.175762,-118.433981,33136665
+s29,san-fernando-valley,Forbes Avenue,Bassett Street,Hart Street,34.196625,-118.498943,13313307
+s30,san-fernando-valley,Amestoy Avenue,Mayall Street,Tuba Street,34.255271,-118.506734,1179624692

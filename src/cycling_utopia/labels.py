@@ -1,7 +1,8 @@
-"""Make the blind labeling list: 20 roads per area, with nothing about what the model thinks.
+"""Make the second blind labeling list: 10 roads per area, with nothing about what the model thinks.
 
 Run: uv run python -m cycling_utopia.labels
-Writes docs/road-labels.csv (the list) and outputs/road-labels.html (the form to fill in).
+Writes docs/road-labels-2.csv (the list) and outputs/road-labels-2.html (the form to fill in).
+The first list, docs/road-labels.csv, came from the version of this file in commit 3ef9f8c.
 
 The mix is balanced behind the scenes, so that each kind of road is represented, then shuffled.
 Neither file says which kind a road was drawn as.
@@ -37,7 +38,7 @@ SEEN = {
 }  # fmt: skip
 
 
-def pick(name: str, rng: np.random.Generator) -> pd.DataFrame:
+def pick(name: str, rng: np.random.Generator, seen: set[str]) -> pd.DataFrame:
     area = get_area(name)
     network = measured_network(area, {})
     use_counts(network, hpms_traffic(network, area))
@@ -48,17 +49,17 @@ def pick(name: str, rng: np.random.Generator) -> pd.DataFrame:
     middle = shapely.line_interpolate_point(s["geometry"].to_numpy(), 0.5, normalized=True)
     x, y = shapely.get_x(middle), shapely.get_y(middle)
     good = (
-        s["is_road"] & s["public"] & s["paved"] & s["name"].notna() & ~s["name"].isin(SEEN)
+        s["is_road"] & s["public"] & s["paved"] & s["name"].notna() & ~s["name"].isin(seen)
         & s["length"].between(80, 1_500) & (np.hypot(x - x0, y - y0) <= RADIUS_M)
         & s["highway"].isin(["residential", "unclassified", "tertiary", "secondary", "primary"])
     ).to_numpy()  # fmt: skip
-    small = s["highway"].isin(["residential", "unclassified"]).to_numpy()
-    through = good & riding.quiet & ~riding.dead_end
+    felt = s["cars_middle"].to_numpy() * np.where(s["bike_space"], 0.5, 1.0)
+    in_town = good & s["urban"].to_numpy(bool) & ~riding.dead_end
     groups = [
-        (good & riding.dead_end, 5),
-        (good & (riding.effort > 1), 5),
-        (through & small, 5),
-        (through & ~small, 5),
+        (in_town & (felt > 800) & (felt <= 1_500), 3),
+        (in_town & (felt > 1_500) & (felt <= 5_000), 4),
+        (in_town & (felt <= 800), 2),
+        (good & ~s["urban"].to_numpy(bool) & ~riding.dead_end, 1),
     ]
     ends = pd.concat(s[["name", e]].rename(columns={e: "node"}) for e in ("u", "v")).dropna()
     crossing = ends.groupby("node")["name"].agg(lambda names: sorted(set(names)))
@@ -99,8 +100,8 @@ footer{position:fixed;inset:auto 0 0;padding:.75rem 1rem;background:Canvas;borde
 button{font:inherit;padding:.4rem 1rem}
 </style>
 <h1>Road labels</h1>
-<p>Label the stretch at the marked point, as you'd find it on a road bike on an ordinary day. Go
-with your first impression, from memory, the map or street view.</p>
+<p>Label the stretch at the marked point, as you'd find it on a road bike on an ordinary day.
+Please open street view for each one, even if you know the road, so they're all judged alike.</p>
 <ul>
 <li><b>Quiet connector:</b> little or easy traffic, and it helps you get somewhere.</li>
 <li><b>Busy:</b> traffic you'd rather not ride with.</li>
@@ -111,14 +112,15 @@ with your first impression, from memory, the map or street view.</p>
 <footer><span id="count"></span> <button id="save">Download labels</button></footer>
 <script>
 const roads = __ROADS__, choices = ["quiet connector", "busy", "dead end", "can't tell"];
-const key = "cycling-utopia-labels";
+const sights = ["yellow center line", "parked cars", "mostly houses"];
+const key = "cycling-utopia-labels-2";
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) {}
 const main = document.querySelector("main");
 let area = "";
 const show = () => {
   document.getElementById("count").textContent =
-    Object.keys(saved).length + " of " + roads.length + " labeled ";
+    roads.filter(r => saved[r.id]).length + " of " + roads.length + " labeled ";
 };
 const add = (parent, tag, text) => {
   const e = document.createElement(tag); if (text) e.textContent = text;
@@ -146,28 +148,41 @@ roads.forEach((r, i) => {
     };
     l.append(b, " " + c);
   }
+  add(f, "div", "What do you see there?").className = "where";
+  sights.forEach(sight => {
+    const l = add(f, "label"), b = document.createElement("input"), k = r.id + "|" + sight;
+    b.type = "checkbox"; b.checked = !!saved[k];
+    b.onchange = () => {
+      if (b.checked) saved[k] = 1; else delete saved[k];
+      try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {}
+    };
+    l.append(b, " " + sight);
+  });
   if (saved[r.id]) f.className = "done";
 });
 show();
 document.getElementById("save").onclick = () => {
-  const lines = ["id,label", ...roads.map(r => r.id + "," + (saved[r.id] || ""))];
+  const lines = ["id,label,center_line,parked_cars,houses", ...roads.map(r =>
+    [r.id, saved[r.id] || "", ...sights.map(k => saved[r.id + "|" + k] ? 1 : 0)].join(","))];
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([lines.join("\\n") + "\\n"], {type: "text/csv"}));
-  a.download = "road-labels-done.csv"; a.click();
+  a.download = "road-labels-2-done.csv"; a.click();
 };
 </script></html>
 """
 
 
 def main() -> None:
-    rng = np.random.default_rng(60)
-    table = pd.concat([pick(name, rng) for name in AREAS], ignore_index=True).fillna("")
-    table.insert(0, "id", [f"r{i:02d}" for i in range(1, len(table) + 1)])
-    table.to_csv(ROOT / "docs/road-labels.csv", index=False)
+    rng = np.random.default_rng(30)
+    first = pd.read_csv(ROOT / "docs/road-labels.csv")
+    seen = SEEN | set(first["road"])
+    table = pd.concat([pick(name, rng, seen) for name in AREAS], ignore_index=True).fillna("")
+    table.insert(0, "id", [f"s{i:02d}" for i in range(1, len(table) + 1)])
+    table.to_csv(ROOT / "docs/road-labels-2.csv", index=False)
     roads = table.assign(area_name=table["area"].map(AREAS)).to_dict("records")
     # "</" inside a script would end it early.
     data = json.dumps(roads, ensure_ascii=False).replace("</", "<\\/")
-    page = ROOT / "outputs/road-labels.html"
+    page = ROOT / "outputs/road-labels-2.html"
     page.parent.mkdir(exist_ok=True)
     page.write_text(PAGE.replace("__ROADS__", data))
     print(f"{len(table)} roads. Open {html.escape(str(page))}")
