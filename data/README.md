@@ -26,3 +26,4 @@ All fetched 2026-12-21. `uv run python -m cycling_utopia.download <area>` fetche
 | [Geofabrik](https://download.geofabrik.de/north-america/us/georgia.html) | OpenStreetMap, Georgia, checksum verified | ODbL, as above |
 | [Geofabrik](https://download.geofabrik.de/north-america/us/oregon.html) | OpenStreetMap, Oregon, 2026-12-23, checksum verified | ODbL, as above |
 | [GHSL on AWS](https://registry.opendata.aws/ghs-pop/) | Population 2020, tile R4_C9, cut from the global file while the main server was down. Fetched by hand | Reuse with credit |
+| Same USGS, NLCD, HPMS and gridMET sources as above | California in 68 blocks, `data/raw/california/`, 2026-12-23, by `state.py` | As above |

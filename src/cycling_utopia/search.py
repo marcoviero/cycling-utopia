@@ -1,0 +1,228 @@
+"""Score 5 km cells across a state with the frozen ride search.
+
+Run after state.py:
+  uv run python -m cycling_utopia.search california known    check 1, the places already scored
+  uv run python -m cycling_utopia.search california first    6 homes in every cell
+  uv run python -m cycling_utopia.search california check    150 random cells, scored in full
+  uv run python -m cycling_utopia.search california second   the best 300 cells, scored in full
+
+Finished cells are kept, so it can be stopped and started again.
+"""
+
+import sys
+import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from multiprocessing import get_context
+
+import numpy as np
+import pandas as pd
+from pyproj import Transformer
+
+from cycling_utopia.areas import INTERIM, NETWORK_RADIUS_M, get_area
+from cycling_utopia.build import PROCESSED, find_rides
+from cycling_utopia.hexes import connected
+from cycling_utopia.network import Network
+from cycling_utopia.rides import score_doors
+from cycling_utopia.score import RIDE_MIX
+from cycling_utopia.state import part_of
+from cycling_utopia.state_roads import PROJECTION
+from cycling_utopia.traffic import LEVELS
+
+CELL_WIDTH_M = 5_000  # flat side to flat side
+MIN_JUNCTIONS = 10
+FIRST_DOORS, FULL_DOORS = 6, 30
+SECOND_PASS_CELLS, CHECK_CELLS = 300, 150
+TILE_M = 50_000
+WORKERS = 6
+KNOWN = {"woodside": 0.87, "pasadena": 0.60, "san-fernando-valley": 0.34}
+KNOWN_CORE_M = 4_000
+
+
+def hex_of(x, y, width: float = CELL_WIDTH_M) -> np.ndarray:
+    """Axial (q, r) of the pointy-topped hexagon that holds each point."""
+    r = np.asarray(y) / (width * np.sqrt(3) / 2)
+    q = np.asarray(x) / width - r / 2
+    s = -q - r
+    rq, rr, rs = np.round(q), np.round(r), np.round(s)
+    dq, dr, ds = abs(rq - q), abs(rr - r), abs(rs - s)
+    fix_q = (dq > dr) & (dq > ds)
+    fix_r = ~fix_q & (dr > ds)
+    return np.column_stack([np.where(fix_q, -rr - rs, rq), np.where(fix_r, -rq - rs, rr)]).astype(
+        int
+    )
+
+
+def hex_centre(q, r, width: float = CELL_WIDTH_M) -> tuple:
+    return (np.asarray(q) + np.asarray(r) / 2) * width, np.asarray(r) * width * np.sqrt(3) / 2
+
+
+def possible_homes(nodes: pd.DataFrame, streets: pd.DataFrame) -> np.ndarray:
+    """Connected junctions of public residential streets: the statewide version of pick_doors."""
+    homes = streets["highway"].eq("residential") & streets["public"]
+    on_residential = np.zeros(len(nodes), bool)
+    on_residential[streets.loc[homes, ["u", "v"]].to_numpy().ravel()] = True
+    ends = streets.loc[streets["is_road"], ["u", "v"]].to_numpy().ravel()
+    legs = np.bincount(ends, minlength=len(nodes))
+    ok = (streets["paved"] & streets["public"] & streets["bike_ok"]).to_numpy(bool)
+    two_way = ok & ~streets["oneway"].to_numpy(bool)
+    u, v = streets["u"].to_numpy(), streets["v"].to_numpy()
+    joined = connected(np.r_[u[ok], v[two_way]], np.r_[v[ok], u[two_way]], len(nodes))
+    return np.flatnonzero(on_residential & (legs >= 3) & joined)
+
+
+def prepare(state: str) -> None:
+    """Split the state's roads into tiles that load quickly, and list the cells."""
+    folder = INTERIM / state
+    tiles = folder / "tiles"
+    if (folder / "cells.parquet").exists():
+        return
+    tiles.mkdir(exist_ok=True)
+    streets = pd.read_parquet(folder / "ready-streets.parquet")
+    streets = streets.drop(columns=["geometry", "name"])
+    nodes = pd.read_parquet(folder / "ready-nodes.parquet")
+    homes = possible_homes(nodes, streets)
+    q, r = hex_of(nodes["x"], nodes["y"]).T
+    people = pd.DataFrame({"q": q, "r": r, "people": nodes["population"]})
+    people = people.groupby(["q", "r"])["people"].sum()
+    count = pd.DataFrame({"q": q[homes], "r": r[homes]}).value_counts().rename("junctions")
+    cells = pd.concat([people, count], axis=1).fillna(0).reset_index()
+    cells["x"], cells["y"] = hex_centre(cells["q"], cells["r"])
+    to_degrees = Transformer.from_crs(PROJECTION[state], 4326, always_xy=True)
+    cells["lon"], cells["lat"] = to_degrees.transform(cells["x"], cells["y"])
+    pd.DataFrame({"node": homes, "q": q[homes], "r": r[homes]}).to_parquet(folder / "homes.parquet")
+    spot = np.floor(streets[["mx", "my"]].to_numpy() / TILE_M).astype(int)
+    for (i, j), rows in pd.DataFrame(spot).groupby([0, 1]).indices.items():
+        streets.iloc[rows].to_parquet(tiles / f"{i}_{j}.parquet")
+    cells.to_parquet(folder / "cells.parquet")
+
+
+_nodes: dict[str, pd.DataFrame] = {}
+
+
+def roads_near(state: str, x: float, y: float, radius: float = NETWORK_RADIUS_M) -> Network:
+    """The network within a radius of a point, as an area's own network would have it."""
+    folder = INTERIM / state
+    if state not in _nodes:
+        _nodes[state] = pd.read_parquet(folder / "ready-nodes.parquet")
+    low = np.floor((np.array([x, y]) - radius) / TILE_M).astype(int)
+    high = np.floor((np.array([x, y]) + radius) / TILE_M).astype(int)
+    files = [
+        folder / "tiles" / f"{i}_{j}.parquet"
+        for i in range(low[0], high[0] + 1)
+        for j in range(low[1], high[1] + 1)
+    ]
+    streets = pd.concat([pd.read_parquet(f) for f in files if f.exists()], ignore_index=True)
+    streets = streets[np.hypot(streets["mx"] - x, streets["my"] - y) <= radius]
+    whole = Network.__new__(Network)  # skip copying four million nodes
+    whole.nodes, whole.streets = _nodes[state], streets
+    return part_of(whole, np.arange(len(streets)))
+
+
+def score_homes(state, x, y, homes: np.ndarray, levels) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Rides and scores for some homes, given as statewide node numbers."""
+    network = roads_near(state, x, y)
+    own = pd.Series(np.arange(network.n_nodes), index=network.nodes["node_id"])
+    doors = own.loc[homes].to_numpy()
+    rides = pd.concat(
+        [find_rides(network, doors, level, ride_m) for level in levels for ride_m in RIDE_MIX],
+        ignore_index=True,
+    )
+    if "door" not in rides:  # no home found any ride at all
+        rides = pd.DataFrame(columns=["door", "ride_m", "rank", "value", "traffic"])
+    scores = pd.concat(
+        [score_doors(rides[rides["traffic"] == level], doors).assign(traffic=level)
+         for level in levels]
+    )  # fmt: skip
+    number = network.nodes["node_id"].to_numpy()
+    for table in (rides, scores):
+        table["door"] = number[table["door"].astype(int)]
+    return rides, scores
+
+
+def score_cell(state: str, q: int, r: int, x: float, y: float, pass_name: str) -> None:
+    homes = pd.read_parquet(
+        INTERIM / state / "homes.parquet", filters=[("q", "==", q), ("r", "==", r)]
+    )["node"].to_numpy()
+    n, salt = (FIRST_DOORS, 1) if pass_name == "first" else (FULL_DOORS, 2)
+    rng = np.random.default_rng([salt, q + 10_000, r + 10_000])
+    chosen = rng.choice(homes, min(n, len(homes)), replace=False)
+    levels = ("middle",) if pass_name in ("first", "check") else LEVELS
+    rides, scores = score_homes(state, x, y, chosen, levels)
+    folder = PROCESSED / state / pass_name
+    rides.assign(q=q, r=r).to_parquet(folder / f"rides-{q}_{r}.parquet")
+    scores.assign(q=q, r=r).to_parquet(folder / f"scores-{q}_{r}.parquet")
+
+
+def summary(state: str, pass_name: str) -> pd.DataFrame:
+    """Median score and components per cell and traffic level."""
+    files = sorted((PROCESSED / state / pass_name).glob("scores-*.parquet"))
+    table = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    return table.drop(columns="door").groupby(["q", "r", "traffic"]).median().reset_index()
+
+
+def choose_cells(state: str, pass_name: str) -> pd.DataFrame:
+    cells = pd.read_parquet(INTERIM / state / "cells.parquet")
+    cells = cells[cells["junctions"] >= MIN_JUNCTIONS]
+    if pass_name == "check":
+        return cells.sample(CHECK_CELLS, random_state=1)
+    if pass_name == "second":
+        best = summary(state, "first").nlargest(SECOND_PASS_CELLS, "total")
+        return cells.merge(best[["q", "r"]], on=["q", "r"])
+    return cells
+
+
+def run_pass(state: str, pass_name: str) -> None:
+    folder = PROCESSED / state / pass_name
+    folder.mkdir(parents=True, exist_ok=True)
+    cells = choose_cells(state, pass_name)
+    todo = [
+        c
+        for c in cells.sort_values(["y", "x"]).itertuples()
+        if not (folder / f"scores-{c.q}_{c.r}.parquet").exists()
+    ]
+    print(f"{pass_name}: {len(cells)} cells, {len(todo)} to do", flush=True)
+    start, failed = time.time(), []
+    with ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn")) as pool:
+        tasks = {
+            pool.submit(score_cell, state, c.q, c.r, c.x, c.y, pass_name): (c.q, c.r) for c in todo
+        }
+        for done, task in enumerate(as_completed(tasks), 1):
+            if error := task.exception():
+                failed.append(tasks[task])
+                print(f"FAILED {tasks[task]}: {error!r}", flush=True)
+            if done % 50 == 0 or done == len(todo):
+                spent = time.time() - start
+                left = spent / done * (len(todo) - done) / 60
+                print(f"  {done}/{len(todo)}, {spent:.0f} s, {left:.0f} min left", flush=True)
+    if failed:
+        raise SystemExit(f"{len(failed)} cells failed; run again to retry")
+
+
+def score_known(state: str, name: str) -> float:
+    """A place already scored, again, from the statewide roads."""
+    area = get_area(name)
+    x, y = Transformer.from_crs(4326, PROJECTION[state], always_xy=True).transform(
+        area.lon, area.lat
+    )
+    nodes = pd.read_parquet(INTERIM / state / "ready-nodes.parquet", columns=["x", "y"])
+    homes = pd.read_parquet(INTERIM / state / "homes.parquet")["node"].to_numpy()
+    at = nodes.to_numpy()[homes]
+    homes = homes[np.hypot(at[:, 0] - x, at[:, 1] - y) <= KNOWN_CORE_M]
+    chosen = np.random.default_rng(0).choice(homes, FULL_DOORS, replace=False)
+    _, scores = score_homes(state, x, y, chosen, ("middle",))
+    return scores["total"].median()
+
+
+def check_known(state: str) -> None:
+    with ProcessPoolExecutor(3, mp_context=get_context("spawn")) as pool:
+        found = list(pool.map(score_known, [state] * len(KNOWN), KNOWN))
+    for (name, official), new in zip(KNOWN.items(), found, strict=True):
+        close = "ok" if abs(new - official) <= 0.05 else "TOO FAR"
+        print(f"{name}: official {official:.2f}, statewide {new:.3f}  {close}")
+    print("same order:", list(np.argsort(found)[::-1]) == list(range(len(KNOWN))))
+
+
+if __name__ == "__main__":
+    state_name, step = sys.argv[1:]
+    prepare(state_name)
+    check_known(state_name) if step == "known" else run_pass(state_name, step)

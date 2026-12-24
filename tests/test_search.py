@@ -1,0 +1,42 @@
+import numpy as np
+import pandas as pd
+
+from cycling_utopia.network import Network
+from cycling_utopia.search import CELL_WIDTH_M, hex_centre, hex_of, possible_homes
+from cycling_utopia.state import part_of
+
+
+def test_each_point_goes_to_its_nearest_hexagon():
+    rng = np.random.default_rng(0)
+    points = rng.uniform(-30_000, 30_000, (2_000, 2))
+    q, r = np.meshgrid(np.arange(-20, 21), np.arange(-20, 21))
+    q, r = q.ravel(), r.ravel()
+    centres = np.column_stack(hex_centre(q, r))
+    nearest = np.hypot(*(points[:, None] - centres[None]).transpose(2, 0, 1)).argmin(axis=1)
+    assert (hex_of(*points.T) == np.column_stack([q, r])[nearest]).all()
+
+
+def test_neighboring_hexagons_are_one_width_apart():
+    x, y = hex_centre([0, 1, 0], [0, 0, 1])
+    assert np.allclose(np.hypot(x[1:] - x[0], y[1:] - y[0]), CELL_WIDTH_M)
+
+
+def test_part_of_a_network_keeps_its_ends_and_numbers():
+    nodes = pd.DataFrame({"x": [0.0, 1, 2, 3], "y": 0.0})
+    whole = Network(nodes, pd.DataFrame({"u": [0, 1, 2], "v": [1, 2, 3], "length": [1.0, 2, 3]}))
+    part = part_of(whole, np.array([1, 2]))
+    assert part.streets["street_id"].tolist() == [1, 2]
+    assert part.nodes["node_id"].tolist() == [1, 2, 3]
+    ends = part.nodes["x"].to_numpy()[part.streets[["u", "v"]]]
+    assert ends.tolist() == [[1, 2], [2, 3]]
+
+
+def test_homes_need_a_residential_junction_that_is_connected():
+    # Node 1 joins three residential streets. Node 5 does too, but is cut off from the rest.
+    pairs = [(0, 1), (1, 2), (1, 3), (0, 2), (4, 5), (5, 6)]
+    streets = pd.DataFrame(pairs, columns=["u", "v"]).assign(
+        highway="residential", public=True, paved=True, bike_ok=True, is_road=True, oneway=False
+    )
+    streets.loc[len(streets)] = [5, 5, "residential", True, True, True, True, False]
+    nodes = pd.DataFrame({"x": np.arange(7.0), "y": 0.0})
+    assert possible_homes(nodes, streets).tolist() == [1]

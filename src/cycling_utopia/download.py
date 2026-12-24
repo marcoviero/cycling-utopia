@@ -84,6 +84,17 @@ def roads(area: Area) -> Path:
     return path
 
 
+def open_elevation(name: str):
+    """One 1-degree tile, or None where USGS has none, such as open sea."""
+    try:
+        return rasterio.open(DEM.format(name))
+    except rasterio.errors.RasterioIOError as error:
+        if "404" not in str(error) and "does not exist" not in str(error):
+            raise
+        print(f"  no elevation tile {name}")
+        return None
+
+
 def elevation(area: Area) -> Path:
     """Only the window needed, read out of the USGS 1-degree tiles."""
     path = RAW / area.name / "elevation.tif"
@@ -97,7 +108,7 @@ def elevation(area: Area) -> Path:
         for lon in range(int(np.floor(west)), int(np.floor(east)) + 1)
     ]
     with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MULTIRANGE="YES"):
-        sources = [rasterio.open(DEM.format(name)) for name in names]
+        sources = [tile for name in names if (tile := open_elevation(name))]
         data, transform = merge(sources, bounds=(west, south, east, north))
         profile = sources[0].profile | {
             "height": data.shape[1], "width": data.shape[2], "transform": transform,
@@ -230,15 +241,16 @@ def traffic_counts(area: Area) -> Path:
     return path
 
 
-def download(area: Area, with_roads: bool = True) -> None:
+def download(area: Area, with_roads: bool = True, with_population: bool = True) -> None:
     jobs = [
         (elevation, area),
         (land, area, "NLCD-Tree-Canopy-Native", "canopy"),
         (land, area, "Land-Cover-Native", "land_cover"),
-        (population, area),
         (traffic_counts, area),
         *((weather, area, variable) for variable in GRIDMET_VARIABLES),
     ]
+    if with_population:
+        jobs.append((population, area))
     if with_roads:
         jobs.append((roads, area))
     with ThreadPoolExecutor(len(jobs)) as pool:
