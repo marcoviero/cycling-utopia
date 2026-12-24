@@ -81,6 +81,62 @@ def middles(network: Network) -> np.ndarray:
     return (xy[network.streets["u"]] + xy[network.streets["v"]]) / 2
 
 
+def state_weather(bounds) -> dict[str, dict[str, np.ndarray]]:
+    """Daily weather for a state, from gridMET's yearly files.
+
+    Fetch them first from https://www.northwestknowledge.net/metdata/data/ into data/raw/gridmet.
+    The service the single areas use can't take a state's worth of requests.
+    """
+    west, south, east, north = bounds
+    weather = {}
+    for variable in download.GRIDMET_VARIABLES:
+        years = []
+        for year in range(download.YEARS[0], download.YEARS[1] + 1):
+            with rasterio.open(RAW / "gridmet" / f"{variable}_{year}.nc") as raster:
+                step = raster.transform.a
+                col0 = max(int((west - raster.transform.c) / step) - 2, 0)
+                row0 = max(int((raster.transform.f - north) / step) - 2, 0)
+                window = rasterio.windows.Window(
+                    col0,
+                    row0,
+                    min(int((east - west) / step) + 5, raster.width - col0),
+                    min(int((north - south) / step) + 5, raster.height - row0),
+                )
+                raw = raster.read(window=window).astype("float32")
+                values = raw * raster.scales[0] + raster.offsets[0]
+                values[(raw < 0) | (raw >= 32767)] = np.nan
+                where = raster.window_transform(window)
+            days = 366 if year % 4 == 0 else 365
+            if len(values) != days:
+                raise ValueError(f"{variable} {year} has {len(values)} days")
+            years.append(values)
+        whole = np.concatenate(years)
+        weather[variable] = {
+            "values": whole,
+            "lat": where.f + (np.arange(whole.shape[1]) + 0.5) * where.e,
+            "lon": where.c + (np.arange(whole.shape[2]) + 0.5) * where.a,
+        }
+    return weather
+
+
+def save_block_weather(weather: dict, box: Box) -> None:
+    """Write one block's part where add_weather looks for it."""
+    west, south, east, north = box.bbox()
+    folder = RAW / box.name
+    folder.mkdir(parents=True, exist_ok=True)
+    margin = 0.1  # degrees, so that coasts find a cell over land
+    for variable, data in weather.items():
+        path = folder / f"gridmet_{variable}.npz"
+        if path.exists():
+            continue
+        rows = (data["lat"] > south - margin) & (data["lat"] < north + margin)
+        cols = (data["lon"] > west - margin) & (data["lon"] < east + margin)
+        np.savez_compressed(
+            path, values=data["values"][:, rows][:, :, cols], lat=data["lat"][rows],
+            lon=data["lon"][cols],
+        )  # fmt: skip
+
+
 def measure_block(box: Box, network: Network, path, node_path) -> str:
     start = time.time()
     download.download(box, with_roads=False, with_population=False)
@@ -115,6 +171,12 @@ def measure_blocks(state: str, network: Network) -> None:
         box = Box(f"{state}/{i}_{j}", PROJECTION[state], bounds)
         todo[box] = (part, path, folder / f"nodes-{i}_{j}.parquet")
     print(f"{len(groups)} blocks, {len(todo)} to do", flush=True)
+    if todo:
+        corners = np.array([box.bbox() for box in todo])
+        weather = state_weather((*corners[:, :2].min(axis=0), *corners[:, 2:].max(axis=0)))
+        for box in todo:
+            save_block_weather(weather, box)
+        del weather
     failed = []
     # Two at a time, to go easy on the public servers.
     with ProcessPoolExecutor(2, mp_context=get_context("spawn")) as pool:

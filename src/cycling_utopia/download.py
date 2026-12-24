@@ -8,6 +8,7 @@ import json
 import re
 import ssl
 import sys
+import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -215,11 +216,17 @@ def traffic_counts(area: Area) -> Path:
 
     def ask(**extra):
         url = HPMS + urlencode(base | extra)
-        with urlopen(url, timeout=60, context=CERTIFICATES) as response:
-            answer = json.load(response)
-        if "error" in answer:
-            raise OSError(answer["error"])
-        return answer
+        for wait in (5, 15, 45, 90, None):  # the server fails now and then under load
+            try:
+                with urlopen(url, timeout=90, context=CERTIFICATES) as response:
+                    answer = json.load(response)
+                if "error" in answer:
+                    raise OSError(answer["error"])
+                return answer
+            except OSError:
+                if wait is None:
+                    raise
+                time.sleep(wait)
 
     total = ask(returnCountOnly="true", f="json")["count"]
     page = 2_000
