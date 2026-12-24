@@ -321,3 +321,8 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - This ranking was chosen after seeing first-pass results, so this is encouraging, not a clean test.
   - Quick and full scores agree less here than in empty country: rank correlation 0.89. One cell near Lake Elsinore fell from 0.79 to 0, because 17 of its 30 homes can't get out without too much busy road.
   - A region's best cell can hide a mixed region: around Los Altos Hills the best is 0.95 and the typical cell 0.75. Both are shown.
+- 2026-12-24: **the author questions two results for the main ranking.** No rule has changed yet.
+  - **Twentynine Palms ranks first, and shouldn't.** Weather is measured along the ride, which climbs to cooler land, and is capped at 300 good days, so a terrible summer hardly shows. Measuring at home with a 95°F limit only moves it to 4th. In June to August just 19% of its days are dry and under 95°F (2022 to 2024), against 92% for Woodside's cell and 96% for Ojai's. Open desert also counts as fully natural scenery.
+  - gridMET's daily wind doesn't show Twentynine Palms as windy (3.3 m/s, median cell 3.7), and a wind limit would push Cloverdale from 12th to 278th. Wind isn't used.
+  - **Woodside was described as having few trees.** The words came from the middle cell of its region, which includes San Carlos. They now describe the best cell. The measured tree cover on Kings Mountain, Old La Honda and Skyline is over 50%, which is full marks.
+- 2026-12-24: Oregon's roads and measurements started. Nothing there will be scored before the author's expectations are recorded.

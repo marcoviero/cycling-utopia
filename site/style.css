@@ -68,3 +68,6 @@ th:first-child, td:first-child { text-align: left; }
   .state main { grid-template-columns: minmax(0, 1fr); }
   .state #list { height: 320px; }
 }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .8rem; margin: .3rem 0 .8rem; }
+.links button { padding: .15rem .55rem; font-size: 13px; }
+a { color: var(--series-1); }

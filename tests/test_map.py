@@ -3,6 +3,8 @@
 import json
 import shutil
 import subprocess
+from urllib.parse import parse_qs, urlparse
+from xml.etree import ElementTree
 
 import numpy as np
 import pandas as pd
@@ -67,3 +69,29 @@ def test_page_scores_match_python(weights):
     assert got["score"] == pytest.approx(expected["total"].median())
     parts = np.array([c["parts"] for c in got["cells"]])
     assert parts == pytest.approx(expected[list(score.WEIGHTS)].to_numpy())
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node")
+def test_a_ride_can_be_saved_as_gpx_and_opened_in_google_maps():
+    points = np.column_stack([np.linspace(-122.3, -122.2, 101), np.full(101, 37.4)])
+    points = np.vstack([points, points[::-1]])
+    script = """
+    const c = require(process.argv[1]), line = JSON.parse(require("fs").readFileSync(0));
+    const points = c.decode(line);
+    console.log(JSON.stringify([c.gpx("A & B <1>", points), c.googleLink(points, 9)]));
+    """
+    run = subprocess.run(
+        ["node", "-e", script, str(ROOT / "site/common.js")],
+        input=json.dumps(encode(points)), capture_output=True, text=True, check=True,
+    )  # fmt: skip
+    text, link = json.loads(run.stdout)
+    track = ElementTree.fromstring(text)
+    space = "{http://www.topografix.com/GPX/1/1}"
+    saved = [(float(p.get("lon")), float(p.get("lat"))) for p in track.iter(space + "trkpt")]
+    assert np.allclose(saved, points, atol=1.1e-5)
+    assert track.find(f"{space}trk/{space}name").text == "A & B <1>"
+    asked = parse_qs(urlparse(link).query)
+    stops = [float(p.split(",")[1]) for p in asked["waypoints"][0].split("|")]
+    assert len(stops) == 9
+    assert stops[4] == pytest.approx(-122.2, abs=0.002)  # halfway is the turning point
+    assert asked["origin"] == asked["destination"] == ["37.40000,-122.30000"]

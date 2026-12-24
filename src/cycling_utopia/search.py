@@ -37,7 +37,10 @@ SECOND_PASS_CELLS, CHECK_CELLS = 450, 150
 LIVED_IN_PEOPLE, LIVED_IN_CELLS = 5_000, 300
 TILE_M = 50_000
 WORKERS = 6
-KNOWN = {"woodside": 0.87, "pasadena": 0.60, "san-fernando-valley": 0.34}
+KNOWN = {
+    "california": {"woodside": 0.87, "pasadena": 0.60, "san-fernando-valley": 0.34},
+    "oregon": {"portland": 0.49},
+}
 KNOWN_CORE_M = 4_000
 
 
@@ -228,12 +231,13 @@ def score_known(state: str, name: str) -> float:
 
 
 def check_known(state: str) -> None:
+    known = KNOWN[state]
     with ProcessPoolExecutor(3, mp_context=get_context("spawn")) as pool:
-        found = list(pool.map(score_known, [state] * len(KNOWN), KNOWN))
-    for (name, official), new in zip(KNOWN.items(), found, strict=True):
+        found = list(pool.map(score_known, [state] * len(known), known))
+    for (name, official), new in zip(known.items(), found, strict=True):
         close = "ok" if abs(new - official) <= 0.05 else "TOO FAR"
         print(f"{name}: official {official:.2f}, statewide {new:.3f}  {close}")
-    print("same order:", list(np.argsort(found)[::-1]) == list(range(len(KNOWN))))
+    print("same order:", list(np.argsort(found)[::-1]) == list(range(len(known))))
 
 
 if __name__ == "__main__":

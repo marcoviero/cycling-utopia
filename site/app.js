@@ -73,7 +73,8 @@ function detail() {
     const i = make("i", { className: k ? "dash" : "" }); i.style.borderColor = "var(--series-2)";
     const what = k ? "Best long ride" : "Best short ride";
     box.append(make("p", {}, make("span", { className: "keys" }, make("span", {}, i, what)),
-      b ? `${b.ride.km} km, ${b.ride.climb} m of climbing, about ${b.ride.stops} stops` : "None found."));
+      b ? `${b.ride.km} km, ${b.ride.climb} m of climbing, about ${b.ride.stops} stops` : "None found.",
+      b ? routeLinks(`${p.name} ${k ? "long" : "short"} ride, ${Math.round(b.ride.km)} km`, b.ride.line) : ""));
   });
   if (drawn(state.hex).best.some(b => !b))
     box.append(make("p", { className: "note", textContent: "No ride leaves this home without more than 800 m on busy roads, there and back combined. Homes nearby may do better." }));

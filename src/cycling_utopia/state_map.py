@@ -54,7 +54,7 @@ def reason(parts: dict) -> str:
     limits = {
         "quiet_riding": "traffic is hard to avoid",
         "climbing": "not much climbing",
-        "scenery": "few trees or open land",
+        "scenery": "less green around the rides",
         "rideable_days": f"only about {round(120 + 180 * parts['rideable_days'], -1):.0f} good days a year",
         "flow": f"about {3 - 2.8 * parts['flow']:.1f} stops per km",
     }
@@ -168,7 +168,9 @@ def view_data(state: str, pass_name: str, number: dict, rings: np.ndarray) -> di
             "name": region_name(region.towns), "best": round(region.best, 3),
             "median": round(region.median, 3), "people": round(region.people),
             "low": round(group["low"].median(), 3), "high": round(group["high"].median(), 3),
-            "parts": parts.round(3).tolist(), "reason": reason(parts.to_dict()),
+            "parts": parts.round(3).tolist(),
+            # Its best cell, so that a wooded town isn't described by its neighbors.
+            "reason": reason(group.iloc[0][PARTS].to_dict()),
             "cells": group["i"].tolist(), "outline": shapely.geometry.mapping(shape),
         })  # fmt: skip
     name, about = VIEWS[pass_name]

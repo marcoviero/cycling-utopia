@@ -20,7 +20,7 @@ from cycling_utopia.state_roads import PROJECTION
 RANKINGS = {"lived-in": LIVED_IN_PEOPLE, "second": 0}  # pass: fewest people in a cell
 SHOWN_CELLS = 300
 NEAR_M = 10_000
-STATE_CODE = {"california": "06"}
+STATE_CODE = {"california": "06", "oregon": "41"}
 CENSUS = ROOT / "data/raw/census"
 CENSUS_DESIGNATED = 2.0  # how much further away an unincorporated place counts as being
 

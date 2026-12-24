@@ -58,11 +58,12 @@ function pickCell(i) {
   fit([...data.cells[i].ring, ...rideFeatures().features.flatMap(f => f.geometry.coordinates)], 11.5);
 }
 
-function rides(cell) {
+function rides(cell, town) {
   return cell.rides.map((r, k) => {
     const i = make("i", { className: k ? "dash" : "" }); i.style.borderColor = "var(--series-2)";
     return make("p", {}, make("span", { className: "keys" }, make("span", {}, i, k ? "A long ride" : "A short ride")),
-      r ? `${r.km} km, ${r.climb} m of climbing, about ${r.stops} stops` : "None found.");
+      r ? `${r.km} km, ${r.climb} m of climbing, about ${r.stops} stops` : "None found.",
+      r ? routeLinks(`${town} ${k ? "long" : "short"} ride, ${Math.round(r.km)} km`, r.line) : "");
   });
 }
 
@@ -89,7 +90,7 @@ function detail() {
   $("headline").append(make("b", { textContent: two(score(i)) }), c
     ? `${two(c.high)} with high traffic, ${two(c.low)} with low, ` : "a rough score from 6 homes, ", people(data.cells[i].people));
   $("radar").innerHTML = radar(names, [{ name: "This cell", parts: c ? c.parts : data.cells[i].parts, color: "--series-1" }]);
-  if (c) box.append(...rides(c), make("p", { className: "note", textContent: "Both start from the most typical of the homes scored here, not the best one." }));
+  if (c) box.append(...rides(c, data.cells[i].town), make("p", { className: "note", textContent: "Both start from the most typical of the homes scored here, not the best one. Check a route before riding it: the roads come from map data, and nobody has ridden them for this." }));
   box.append(back);
 }
 
