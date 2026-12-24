@@ -351,3 +351,4 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - Pasadena's fall comes from one road. Angeles Crest Highway carries 98% of the extra effort on the short rides that used to be best from 15 homes there. It is posted at 40 mph, has no mapped shoulder and carries about 3,150 cars a day, just past the 2,900 that feel easy at that speed.
   - The Level of Traffic Stress comparison in the version 9 rules was written from memory and still has to be checked against the source.
   - Oregon is scored next with these rules. California waits for the author's view of Angeles Crest, since it takes most of a day.
+- 2026-12-24: the author says they avoided Angeles Crest because of fast cars. Version 9 stays as written, and Pasadena's lower score stands. This was asked after the result was known, so it supports the rule but doesn't test it. California is re-scored from the first pass on. Its version 8 results are kept.
