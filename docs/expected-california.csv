@@ -1,0 +1,12 @@
+place,lat,lon,expected
+Palo Alto,37.442,-122.143,high
+Mountain View,37.386,-122.084,high
+Redwood City,37.485,-122.236,high
+Malibu,34.026,-118.780,high
+San Luis Obispo,35.283,-120.660,high
+Berkeley,37.872,-122.273,high
+San Diego,32.716,-117.161,high
+Solvang,34.596,-120.138,high
+Morgan Hill,37.130,-121.654,high
+Santa Barbara,34.421,-119.698,unsure
+Santa Cruz,36.974,-122.031,unsure
