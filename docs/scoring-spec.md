@@ -220,6 +220,25 @@ Written before any statewide code was run. The question changes from "how good i
 - **Second pass:** the best 300 cells are scored again with 30 new random homes and all three traffic levels. The published ranking uses only the second pass, because the best of many noisy scores are partly lucky.
 - **Regions:** neighboring cells that score within the best 300, or the best quarter of the state's cells if that is fewer, join into one region. (The quarter was added after seeing Oregon's scores. California isn't affected.) Each region reports its best cell, its median cell, how many cells it has and how many people live there.
 
+### Version 10: pavement or gravel
+
+Written before any surface was estimated or anything was scored with it. The author asked for a gravel switch, or for gravel to be ruled out if that was too hard. **Pavement only is the main version.** "Gravel is fine" is the other. Nothing else in the scoring changes.
+
+Where a road's surface comes from, first match wins:
+
+1. Its surface tag in OpenStreetMap.
+2. The official surface, for roads that run along one in the Forest Service or Bureau of Land Management road files.
+3. An estimate of the chance that it is paved, from the kind of road, its name, its other tags, how built-up and populated its surroundings are, and the surfaces of nearby roads and of roads with the same name. It is fitted per state on roads whose surface is known.
+
+- **Pavement only** uses roads known to be paved, and roads whose estimated chance is above a cut. The cut is the lowest one at which at least 90% of the length called paved, among small country roads (unclassified and residential), really is.
+- **Gravel is fine** adds gravel, compacted and plain "unpaved" roads, and every road that is only estimated to be unpaved. Roads known to be dirt, sand, grass, mud or rock stay out, and so do tracks and paths with no surface tag. Gravel costs no extra effort.
+- The same homes are used for both, those connected by paved roads, so that the switch compares the same places.
+
+Checks, on roads the estimate hasn't seen, held out in whole 10 km squares because neighboring roads are alike:
+
+1. At the cut, at least 90% of the small country road length called paved is paved, and at least 60% of what is paved gets called paved. If the second fails, too many good roads are lost, and that has to be shown.
+2. **Are tagged roads a fair sample?** On roads without a tag where an agency gives the surface, the share the estimate expects to be paved must be within 10 points of the official share. If it isn't, the estimate is adjusted and the failure recorded.
+
 ### Two rankings: where people live, and everywhere
 
 Decided **after** seeing the first-pass scores, with the author's agreement. The scoring rules don't change.
@@ -366,3 +385,14 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - Of the small country roads that do have a tag, most are unpaved: named unclassified roads 87% in Oregon and 67% in California, named residential ones 57% and 54%. Even tertiary roads are 37% unpaved in Oregon, against 13% in California. Mappers may tag gravel more often than asphalt, so the true shares for untagged roads could be lower.
   - So the top of "everywhere" in Oregon can't be trusted, and La Grande, Madras, Harbor and Springfield are in doubt where people live. The version 8 California results have the same flaw, by an amount not yet measured.
   - California's re-score was paused in its first pass, because it uses the same assumption. No rule has changed yet.
+- 2026-12-24: the author wants a gravel switch, or gravel ruled out if that is too hard. See "Version 10" above.
+- 2026-12-24: **surface checks: one failure in each state.** Nothing had been scored yet.
+  - The first try used one cut for all roads and found only 25% of Oregon's paved small country roads. Two things changed after seeing that. Each group (town, bigger country roads, small country roads) now has its own cut. And known roads are weighted to resemble the unlabeled ones, which are less remote.
+  - **Check 1, small country roads,** where 90% of what is called paved is paved: Oregon finds 40% of the paved ones and **fails** the 60% target. California finds 75% and passes. Bigger country roads: 97% and 99% found. Town roads are all taken to be paved, which is right for 96% and 98%.
+  - **Check 2, untagged roads with an official surface:** Oregon passes (19% estimated, 23% official). California **fails** (22% against 39%). Fitting on agency roads as well, the planned adjustment, doesn't change that. These roads use the official surface, so the bias matters only for similar roads outside agency land.
+  - Both failures mean the same thing: some good paved country roads are left out. Remote places may score too low on pavement.
+  - Small country roads called paved: 14% of their length in Oregon, 38% in California. About half and two thirds of these roads are estimates.
+  - The well-known roads around Woodside keep their pavement. Near Madras, Hay Creek Road doesn't.
+  - Cells with enough homes on paved roads: Oregon 860 (was 1,153), California 3,642 (was 4,439). Cells with at least 5,000 people stay at 164 and 1,250.
+  - Statewide check with the new surfaces: Portland 0.48 (0.49), Pasadena 0.49 (0.49 in version 9), San Fernando Valley 0.35 (0.33), Woodside 0.72, as in the version 8 check, because of the homes drawn.
+  - The five single places and the city map still use version 9 or older surfaces.

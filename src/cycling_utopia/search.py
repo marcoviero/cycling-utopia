@@ -8,6 +8,9 @@ Run after state.py:
   uv run python -m cycling_utopia.search california lived-in the same for the best 300 cells
                                                              with at least 5,000 people
 
+Add -gravel to first, second or lived-in for riders who don't mind gravel. Without it, rides stay
+on pavement. Run surface.py first, which says which roads are which.
+
 Finished cells are kept, so it can be stopped and started again.
 """
 
@@ -42,6 +45,7 @@ KNOWN = {
     "oregon": {"portland": 0.49},
 }
 KNOWN_CORE_M = 4_000
+GRAVEL = "-gravel"  # ends the name of a pass that may use gravel roads
 
 
 def hex_of(x, y, width: float = CELL_WIDTH_M) -> np.ndarray:
@@ -85,6 +89,9 @@ def prepare(state: str) -> None:
     tiles.mkdir(exist_ok=True)
     streets = pd.read_parquet(folder / "ready-streets.parquet")
     streets = streets.drop(columns=["geometry", "name"])
+    surface = pd.read_parquet(folder / "surface.parquet")
+    streets["paved"], streets["gravel"] = surface["paved"], surface["gravel"]
+    streets["surface_guessed"] = surface["source"].eq("estimate")
     nodes = pd.read_parquet(folder / "ready-nodes.parquet")
     homes = possible_homes(nodes, streets)
     q, r = hex_of(nodes["x"], nodes["y"]).T
@@ -105,8 +112,13 @@ def prepare(state: str) -> None:
 _nodes: dict[str, pd.DataFrame] = {}
 
 
-def roads_near(state: str, x: float, y: float, radius: float = NETWORK_RADIUS_M) -> Network:
-    """The network within a radius of a point, as an area's own network would have it."""
+def roads_near(
+    state: str, x: float, y: float, gravel: bool = False, radius: float = NETWORK_RADIUS_M
+) -> Network:
+    """The network within a radius of a point, as an area's own network would have it.
+
+    With `gravel`, gravel roads count as rideable too.
+    """
     folder = INTERIM / state
     if state not in _nodes:
         _nodes[state] = pd.read_parquet(folder / "ready-nodes.parquet")
@@ -121,14 +133,18 @@ def roads_near(state: str, x: float, y: float, radius: float = NETWORK_RADIUS_M)
     tiles = [pd.read_parquet(f).rename_axis("row").reset_index() for f in files if f.exists()]
     streets = pd.concat(tiles, ignore_index=True)
     streets = streets[np.hypot(streets["mx"] - x, streets["my"] - y) <= radius]
+    if gravel:
+        streets = streets.assign(paved=streets["paved"] | streets["gravel"])
     whole = Network.__new__(Network)  # skip copying four million nodes
     whole.nodes, whole.streets = _nodes[state], streets
     return part_of(whole, np.arange(len(streets)))
 
 
-def score_homes(state, x, y, homes: np.ndarray, levels) -> tuple[pd.DataFrame, pd.DataFrame]:
+def score_homes(
+    state, x, y, homes: np.ndarray, levels, gravel: bool = False
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Rides and scores for some homes, given as statewide node numbers."""
-    network = roads_near(state, x, y)
+    network = roads_near(state, x, y, gravel)
     own = pd.Series(np.arange(network.n_nodes), index=network.nodes["node_id"])
     doors = own.loc[homes].to_numpy()
     rides = pd.concat(
@@ -151,11 +167,12 @@ def score_cell(state: str, q: int, r: int, x: float, y: float, pass_name: str) -
     homes = pd.read_parquet(
         INTERIM / state / "homes.parquet", filters=[("q", "==", q), ("r", "==", r)]
     )["node"].to_numpy()
-    n, salt = (FIRST_DOORS, 1) if pass_name == "first" else (FULL_DOORS, 2)
+    step, gravel = pass_name.removesuffix(GRAVEL), pass_name.endswith(GRAVEL)
+    n, salt = (FIRST_DOORS, 1) if step == "first" else (FULL_DOORS, 2)
     rng = np.random.default_rng([salt, q + 10_000, r + 10_000])
     chosen = rng.choice(homes, min(n, len(homes)), replace=False)
-    levels = ("middle",) if pass_name in ("first", "check") else LEVELS
-    rides, scores = score_homes(state, x, y, chosen, levels)
+    levels = ("middle",) if step in ("first", "check") else LEVELS
+    rides, scores = score_homes(state, x, y, chosen, levels, gravel)
     folder = PROCESSED / state / pass_name
     rides.assign(q=q, r=r).to_parquet(folder / f"rides-{q}_{r}.parquet")
     scores.assign(q=q, r=r).to_parquet(folder / f"scores-{q}_{r}.parquet")
@@ -171,14 +188,15 @@ def summary(state: str, pass_name: str) -> pd.DataFrame:
 def choose_cells(state: str, pass_name: str) -> pd.DataFrame:
     cells = pd.read_parquet(INTERIM / state / "cells.parquet")
     cells = cells[cells["junctions"] >= MIN_JUNCTIONS]
-    if pass_name == "check":
+    step = pass_name.removesuffix(GRAVEL)
+    if step == "check":
         return cells.sample(CHECK_CELLS, random_state=1)
-    if pass_name == "first":
+    if step == "first":
         return cells
-    first = summary(state, "first")[["q", "r", "total"]]
-    if pass_name == "second":
+    first = summary(state, pass_name.replace(step, "first"))[["q", "r", "total"]]
+    if step == "second":
         return cells.merge(first.nlargest(SECOND_PASS_CELLS, "total")[["q", "r"]])
-    if pass_name == "lived-in":
+    if step == "lived-in":
         return lived_in(cells.merge(first)).drop(columns="total")
     raise ValueError(f"unknown pass: {pass_name}")
 

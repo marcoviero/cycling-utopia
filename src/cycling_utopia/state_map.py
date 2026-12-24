@@ -3,6 +3,8 @@
 Run after search.py:
   uv run python -m cycling_utopia.state_map california rides   find routes to draw, one home a cell
   uv run python -m cycling_utopia.state_map california         write the page's data
+
+Rankings that allow gravel are added once they have routes.
 """
 
 import calendar
@@ -32,17 +34,13 @@ from cycling_utopia.regions import (
 )
 from cycling_utopia.rides import RideFinder
 from cycling_utopia.score import RIDE_MIX, WEIGHTS
-from cycling_utopia.search import CELL_WIDTH_M, roads_near
+from cycling_utopia.search import CELL_WIDTH_M, GRAVEL, roads_near
 from cycling_utopia.state import state_weather
 
 PARTS = list(WEIGHTS)
-GRAVEL = (
-    " Many country roads have no surface on record and are taken to be paved,"
-    " so some of these rides are probably on gravel."
-)
 VIEWS = {
-    "lived-in": ("Where people live", "Only cells with at least 5,000 people. The best quarter, up to 300, are ranked." + GRAVEL),
-    "second": ("Everywhere", "Every cell with homes, including nearly empty country. The best quarter, up to 300, are ranked." + GRAVEL),
+    "lived-in": ("Where people live", "Only cells with at least 5,000 people. The best quarter, up to 300, are ranked."),
+    "second": ("Everywhere", "Every cell with homes, including nearly empty country. The best quarter, up to 300, are ranked."),
 }  # fmt: skip
 STRENGTHS = {
     "quiet_riding": "quiet roads", "climbing": "climbs", "scenery": "scenery",
@@ -129,7 +127,7 @@ class Lines:
 
 def cell_routes(state: str, pass_name: str, q: int, r: int, x: float, y: float) -> pd.DataFrame:
     """The best rides of each length from a cell's typical home, with their lines."""
-    network = roads_near(state, x, y)
+    network = roads_near(state, x, y, pass_name.endswith(GRAVEL))
     lines = Lines(state, network.streets["row"].to_numpy())
     home = typical_home(state, pass_name, q, r)
     door = int(np.flatnonzero(network.nodes["node_id"].to_numpy() == home)[0])
@@ -139,9 +137,13 @@ def cell_routes(state: str, pass_name: str, q: int, r: int, x: float, y: float) 
         finder.prepare(np.array([door]), ride_m)
         for rank, ride in enumerate(finder.best_rides(door, ride_m), start=1):
             line = shapely.to_wkb(ride_line(ride, network, finder, lines))
-            rows.append(
-                {"ride_m": ride_m, "rank": rank, "value": ride.value, **ride.raw, "line": line}
-            )
+            used = network.streets.iloc[finder.riding.arcs.street[ride.arcs]]
+            surface = {
+                f"{k}_km": used.loc[used[k], "length"].sum() / 1000
+                for k in ("gravel", "surface_guessed")
+            }
+            row = {"ride_m": ride_m, "rank": rank, "value": ride.value, **ride.raw, **surface}
+            rows.append(row | {"line": line})
     return pd.DataFrame(rows).assign(q=q, r=r, door=home, ranking=pass_name)
 
 
@@ -178,6 +180,7 @@ def packed_route(row, state: str) -> dict:
     return {
         "score": round(row.value, 2), "km": round(row.ride_km, 1), "climb": round(row.climb_per_km * row.ride_km),
         "stops": round(row.stops_per_km * row.ride_km), "line": encode(degrees),
+        "gravel": round(row.gravel_km), "guessed": round(100 * row.surface_guessed_km / row.ride_km),
     }  # fmt: skip
 
 
@@ -209,9 +212,14 @@ def view_data(state: str, pass_name: str, number: dict, rings: np.ndarray) -> di
             "reason": reason(group.iloc[0][PARTS].to_dict(), group.iloc[0]["weather"]),
             "cells": group["i"].tolist(), "outline": shapely.geometry.mapping(shape),
         })  # fmt: skip
-    name, about = VIEWS[pass_name]
+    name, about = VIEWS[pass_name.removesuffix(GRAVEL)]
+    gravel = pass_name.endswith(GRAVEL)
+    rough = all_cells(state, gravel)
+    order = [number[c] for c in zip(rough["q"], rough["r"], strict=True)]
+    rough = rough.assign(i=order).set_index("i").sort_index()
     return {
-        "name": name, "about": about, "people": RANKINGS[pass_name],
+        "name": name, "about": about, "people": RANKINGS[pass_name], "gravel": gravel,
+        "quick": rough["total"].round(3).tolist(), "quickParts": rough[PARTS].round(2).values.tolist(),
         "cells": cells, "regions": regions,
     }  # fmt: skip
 
@@ -225,11 +233,14 @@ def main(state: str) -> None:
         "names": PARTS,
         "box": [rings.min(axis=(0, 1)).tolist(), rings.max(axis=(0, 1)).tolist()],
         "cells": [
-            {"ring": ring.tolist(), "town": town, "people": round(c.people),
-             "quick": round(c.total, 3), "parts": [round(getattr(c, k), 2) for k in PARTS]}
+            {"ring": ring.tolist(), "town": town, "people": round(c.people)}
             for c, ring, town in zip(cells.itertuples(), rings, towns, strict=True)
         ],
-        "views": [view_data(state, name, number, rings) for name in VIEWS],
+        "views": [
+            view_data(state, name, number, rings)
+            for name in RANKINGS
+            if (PROCESSED / state / f"routes-{name}.parquet").exists()
+        ],
     }  # fmt: skip
     path = ROOT / f"site/state-data-{state}.js"
     path.write_text("window.CYCLING_STATE = " + json.dumps(data, separators=(",", ":")) + ";\n")
@@ -238,6 +249,6 @@ def main(state: str) -> None:
 
 if __name__ == "__main__":
     if sys.argv[2:3] == ["rides"]:
-        find_routes(sys.argv[1], sys.argv[3:] or list(RANKINGS))
+        find_routes(sys.argv[1], sys.argv[3:] or list(VIEWS))
     else:
         main(sys.argv[1])

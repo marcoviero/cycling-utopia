@@ -3,13 +3,17 @@ const data = window.CYCLING_STATE, names = data.names;
 const CELL_STEPS = [0, .2, .4, .6, .8, .9, .95];
 const people = n => n < 100 ? "under 100 people" : Math.round(n / 100) * 100 >= 1e6
   ? (n / 1e6).toFixed(1) + " million people" : (Math.round(n / 100) * 100).toLocaleString("en-US") + " people";
-const state = { view: 0, region: null, cell: null, ride: [0, 0] };  // ride: which short and long one to draw
+const state = { view: 0, gravel: false, region: null, cell: null, ride: [0, 0] };  // ride: which short and long one to draw
 let map, ready = false;
 
-const view = () => data.views[state.view];
+// Older data files have no gravel views, and one set of rough scores for all.
+const VIEW_NAMES = [...new Set(data.views.map(v => v.name))], HAS_GRAVEL = data.views.some(v => v.gravel);
+const view = () => data.views.find(v => v.name === VIEW_NAMES[state.view] && !!v.gravel === state.gravel);
+const rough = i => view().quick ? view().quick[i] : data.cells[i].quick;
+const roughParts = i => view().quickParts ? view().quickParts[i] : data.cells[i].parts;
 const full = i => view().cells[i];               // a ranked cell, or undefined
 const shown = c => c.people >= view().people;
-const score = i => full(i) ? full(i).score : data.cells[i].quick;
+const score = i => full(i) ? full(i).score : rough(i);
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const cellFeatures = () => ({ type: "FeatureCollection", features: data.cells.flatMap((c, i) => shown(c) ? [{
@@ -61,6 +65,10 @@ function showCell(i) {
   fit([...data.cells[i].ring, ...rideFeatures().features.flatMap(f => f.geometry.coordinates)], 11.5);
 }
 
+// Say so when a ride has gravel, or when its surface is mostly an estimate.
+const surface = r => (r.gravel ? `, about ${r.gravel} km of gravel` : "") +
+  (r.guessed >= 20 ? `, surface estimated for ${r.guessed}%` : "");
+
 // Up to three rides of each length. The chosen ones are on the map.
 function rides(cell, town) {
   return cell.rides.map((list, k) => {
@@ -70,7 +78,7 @@ function rides(cell, town) {
       list.length > 1 ? `${list.length} ${what} rides, best first` : `A ${what} ride`)));
     if (!list.length) box.append(make("p", { textContent: "None found." }));
     list.forEach((r, n) => {
-      const pick = make("button", { className: "ride" }, `${r.km} km, ${r.climb} m of climbing, about ${r.stops} stops`,
+      const pick = make("button", { className: "ride" }, `${r.km} km, ${r.climb} m of climbing, about ${r.stops} stops${surface(r)}`,
         make("b", { textContent: two(r.score) }));
       pick.setAttribute("aria-pressed", n === state.ride[k]);
       pick.onclick = () => { state.ride[k] = n; update(); showCell(state.cell); };
@@ -104,7 +112,7 @@ function detail() {
   const c = full(i);
   $("headline").append(make("b", { textContent: two(score(i)) }), c
     ? `${two(c.high)} with high traffic, ${two(c.low)} with low, ` : "a rough score from 6 homes, ", people(data.cells[i].people));
-  $("radar").innerHTML = radar(names, [{ name: "This cell", parts: c ? c.parts : data.cells[i].parts, color: "--series-1" }]);
+  $("radar").innerHTML = radar(names, [{ name: "This cell", parts: c ? c.parts : roughParts(i), color: "--series-1" }]);
   if (c) box.append(...rides(c, data.cells[i].town), make("p", { className: "note", textContent: "They all start from the most typical of the homes scored here, not the best one. Check a route before riding it: the roads come from map data, and nobody has ridden them for this." }));
   box.append(back);
 }
@@ -126,6 +134,7 @@ function lists() {
 
 function update() {
   [...$("views").children].forEach((b, k) => b.setAttribute("aria-pressed", k === state.view));
+  [...$("surface").children].forEach((b, k) => b.setAttribute("aria-pressed", !!k === state.gravel));
   [...$("regions").children].forEach((li, k) => li.firstChild.setAttribute("aria-pressed", k === state.region));
   $("intro").textContent = view().about;
   $("legend").replaceChildren(...legendSteps(CELL_STEPS), "Outlined: a ranked region. Pale: rough score.");
@@ -142,11 +151,18 @@ Object.entries(STATES).forEach(([id, name]) => {
   if (id === STATE) link.setAttribute("aria-current", "page");
   $("states").append(link);
 });
-data.views.forEach((v, k) => {
-  const b = make("button", { textContent: v.name });
-  b.onclick = () => { Object.assign(state, { view: k, region: null, cell: null }); $("tip").hidden = true; lists(); update(); fit(data.box, 9); };
-  $("views").append(b);
-});
+function choose(id, texts, change) {
+  texts.forEach((text, k) => {
+    const b = make("button", { textContent: text });
+    b.onclick = () => {
+      Object.assign(state, change(k), { region: null, cell: null });
+      $("tip").hidden = true; lists(); update(); fit(data.box, 9);
+    };
+    $(id).append(b);
+  });
+}
+choose("views", VIEW_NAMES, k => ({ view: k }));
+if (HAS_GRAVEL) choose("surface", ["Pavement only", "Gravel is fine"], k => ({ gravel: !!k }));
 lists(); update();
 
 if (window.maplibregl) {

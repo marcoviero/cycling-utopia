@@ -14,10 +14,14 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
 from cycling_utopia.areas import INTERIM, ROOT
-from cycling_utopia.search import LIVED_IN_PEOPLE, summary
+from cycling_utopia.build import PROCESSED
+from cycling_utopia.search import GRAVEL, LIVED_IN_PEOPLE, summary
 from cycling_utopia.state_roads import PROJECTION
 
-RANKINGS = {"lived-in": LIVED_IN_PEOPLE, "second": 0}  # pass: fewest people in a cell
+RANKINGS = {  # pass: fewest people in a cell
+    "lived-in": LIVED_IN_PEOPLE, "second": 0,
+    "lived-in" + GRAVEL: LIVED_IN_PEOPLE, "second" + GRAVEL: 0,
+}  # fmt: skip
 SHOWN_CELLS, SHOWN_SHARE = 300, 1 / 4  # the best cells that are ranked, whichever is fewer
 NEAR_M = 10_000
 STATE_CODE = {"california": "06", "oregon": "41"}
@@ -54,10 +58,12 @@ def group_neighbors(q: np.ndarray, r: np.ndarray) -> np.ndarray:
     return connected_components(links, directed=False)[1]
 
 
-def all_cells(state: str) -> pd.DataFrame:
+def all_cells(state: str, gravel: bool = False) -> pd.DataFrame:
     """Every scored cell with its first-pass score."""
     cells = pd.read_parquet(INTERIM / state / "cells.parquet")
-    return cells.merge(summary(state, "first").drop(columns="traffic"), on=["q", "r"])
+    return cells.merge(
+        summary(state, "first" + GRAVEL * gravel).drop(columns="traffic"), on=["q", "r"]
+    )
 
 
 def ranking(state: str, pass_name: str) -> pd.DataFrame:
@@ -68,7 +74,7 @@ def ranking(state: str, pass_name: str) -> pd.DataFrame:
         other = scores.loc[scores["traffic"] == level, ["q", "r", "total"]]
         middle = middle.merge(other.rename(columns={"total": level}), on=["q", "r"])
     cells = pd.read_parquet(INTERIM / state / "cells.parquet").merge(middle, on=["q", "r"])
-    scored = (all_cells(state)["people"] >= RANKINGS[pass_name]).sum()
+    scored = (all_cells(state, pass_name.endswith(GRAVEL))["people"] >= RANKINGS[pass_name]).sum()
     shown = min(SHOWN_CELLS, round(scored * SHOWN_SHARE))
     best = cells.nlargest(shown, "total").reset_index(drop=True)
     best["town"] = nearest_town(state, best["x"].to_numpy(), best["y"].to_numpy())
@@ -147,8 +153,10 @@ def found_by_chance(cells: pd.DataFrame, best: pd.DataFrame) -> float:
 def main(state: str) -> None:
     for name, row in income_check(state).items():
         print("income,", name, {k: round(v, 2) for k, v in row.items()})
-    everything = all_cells(state)
     for pass_name, people in RANKINGS.items():
+        if not (PROCESSED / state / pass_name).exists():
+            continue
+        everything = all_cells(state, pass_name.endswith(GRAVEL))
         cells = everything[everything["people"] >= people]
         best = ranking(state, pass_name)
         print(f"\n== {pass_name}: {len(cells)} cells, by chance {found_by_chance(cells, best):.2f}")

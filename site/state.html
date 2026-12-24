@@ -12,7 +12,7 @@
   <h1 id="heading"></h1>
   <nav id="states" aria-label="State"></nav>
   <p id="intro"></p>
-  <nav id="views" aria-label="Which cells to rank"></nav>
+  <div id="choices"><nav id="views" aria-label="Which cells to rank"></nav><nav id="surface" aria-label="Road surface"></nav></div>
 </header>
 <main>
   <section id="list" aria-label="Ranked regions">
@@ -38,7 +38,8 @@
   <p class="note">A cell is a hexagon 5 km across. A region is a group of touching cells that are all ranked: among the best 300, or fewer in a small state.
   Those cells are scored from up to 30 random homes; the paler ones only from 6, so treat them as rough.
   Differences of a few hundredths don't mean much, least of all in empty country, where most of the best cells are nearly tied.</p>
-  <p class="note">The model knows how many cars a road carries, but not how fast they go, and nothing about house prices, shops or the cost of living somewhere remote.
+  <p class="note">The surface of many country roads isn't on record. The model then estimates it from the kind of road and what surrounds it, so some paved roads are missed and a few "paved" ones may be gravel.
+  Car speeds and most traffic numbers are estimates too, and the model knows nothing about house prices, shops or the cost of living somewhere remote.
   It was shaped on one rider's view of a few places, and it fails its own test of spotting quiet connector roads better than road type does.
   Roads stop at the state line, so places near a border may score too low.</p>
   <p class="note">Roads © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the scored data is

@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 
+from cycling_utopia import search
 from cycling_utopia.network import Network
 from cycling_utopia.search import CELL_WIDTH_M, hex_centre, hex_of, lived_in, possible_homes
 from cycling_utopia.state import part_of
@@ -45,3 +46,20 @@ def test_homes_need_a_residential_junction_that_is_connected():
 def test_lived_in_cells_need_enough_people_and_come_best_first():
     cells = pd.DataFrame({"people": [4_999.0, 5_000, 80_000], "total": [0.99, 0.4, 0.7]})
     assert lived_in(cells)["total"].tolist() == [0.7, 0.4]
+
+
+def test_gravel_passes_choose_cells_from_their_own_first_pass(monkeypatch, tmp_path):
+    cells = pd.DataFrame({"q": [0, 1], "r": 0, "junctions": 20, "people": 9_000.0})
+    (tmp_path / "x").mkdir()
+    cells.to_parquet(tmp_path / "x/cells.parquet")
+    asked = []
+
+    def summary(state, name):
+        asked.append(name)
+        return pd.DataFrame({"q": [0, 1], "r": 0, "total": [0.2, 0.8]})
+
+    monkeypatch.setattr(search, "INTERIM", tmp_path)
+    monkeypatch.setattr(search, "summary", summary)
+    for name in ("second", "second-gravel", "lived-in-gravel"):
+        assert len(search.choose_cells("x", name)) == 2
+    assert asked == ["first", "first-gravel", "first-gravel"]
