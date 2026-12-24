@@ -15,15 +15,17 @@ import numpy as np
 import pandas as pd
 from pyproj import Transformer
 
-from cycling_utopia.areas import CORE_RADIUS_M, INTERIM, ROOT, Area, get_area
+from cycling_utopia.areas import CORE_RADIUS_M, INTERIM, RAW, ROOT, Area, get_area
 from cycling_utopia.components import (
     add_built_up,
     add_population,
     add_terrain_and_land,
     add_weather,
 )
+from cycling_utopia.conditions import car_speed, home_weather
 from cycling_utopia.connectors import RideRules, RidingNetwork
 from cycling_utopia.counts import hpms_traffic, use_counts
+from cycling_utopia.download import GRIDMET_VARIABLES, YEARS
 from cycling_utopia.network import Network
 from cycling_utopia.osm import load_network
 from cycling_utopia.rides import RideFinder, rides_from, score_doors
@@ -103,6 +105,13 @@ def ready_network(area: Area, log: dict) -> Network:
         add_built_up(network, area)
     with timed(log, "traffic counts"):
         use_counts(network, hpms_traffic(network, area))
+    with timed(log, "speed and home weather"):
+        s, nodes = network.streets, network.nodes
+        s["car_mph"] = car_speed(s, s["geometry"].to_numpy())
+        files = {v: np.load(RAW / area.name / f"gridmet_{v}.npz") for v in GRIDMET_VARIABLES}
+        nodes["weather"] = home_weather(
+            nodes["x"], nodes["y"], area.utm, files, f"{YEARS[0]}-01-01"
+        )
     to_metres = Transformer.from_crs(4326, area.utm, always_xy=True)
     network.nodes.attrs["centre"] = to_metres.transform(area.lon, area.lat)
     return network

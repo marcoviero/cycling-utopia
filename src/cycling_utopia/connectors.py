@@ -24,6 +24,10 @@ class RideRules:
     busy_ratio: float = 4  # a road is busy above this many times quiet_max
     busy_effort: float = 5  # effort of a busy km, in quiet km
     bike_space_factor: float = 0.5  # traffic felt from a bike lane or shoulder
+    # Above this speed, traffic feels like (speed / calm_mph) ** power times as much.
+    calm_mph: float = 35
+    speed_power: float = 4
+    speed_power_bike_space: float = 2
     busy_budget_m: float = 805  # riding along busy roads, whole ride
     crossing_m: float = 100  # effort of crossing a road that is only just busy
     crossing_max_m: float = 500
@@ -44,11 +48,14 @@ class RidingNetwork:
         self.busy = rideable & (felt > busy_min)
         self.usable = rideable & ~self.busy  # quiet or moderate
         # Effort per metre: 1 up to the easy limit, then rising with the log of traffic until busy.
+        # Fast traffic counts for more here, but only the number of cars makes a road busy.
         small = s["highway"].isin(["residential", "living_street", "cycleway"])
         bigger_in_town = (s["urban"].astype(bool) & ~small).to_numpy()
         easy = np.where(bigger_in_town, rules.easy_max_town, rules.easy_max)
         easy = np.minimum(easy, 0.99 * busy_min)
-        share = np.log(np.maximum(felt, 1) / easy) / np.log(busy_min / easy)
+        power = np.where(s["bike_space"], rules.speed_power_bike_space, rules.speed_power)
+        fast = np.maximum(s["car_mph"].to_numpy(float) / rules.calm_mph, 1) ** power
+        share = np.log(np.maximum(felt * fast, 1) / easy) / np.log(busy_min / easy)
         self.effort = 1 + (rules.busy_effort - 1) * np.clip(share, 0, 1)
         self.dead_end = dead_ends(network, rideable, rules.min_branch_m)
 

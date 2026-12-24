@@ -102,14 +102,17 @@ def arc_measures(riding: RidingNetwork) -> np.ndarray:
     return np.column_stack([columns[name] for name in MEASURES])
 
 
-def ride_scores(totals: dict[str, np.ndarray], biggest_climb) -> dict[str, np.ndarray]:
-    """Component scores from ride totals. Works on one ride or on arrays of them."""
+def ride_scores(totals: dict[str, np.ndarray], biggest_climb, weather) -> dict[str, np.ndarray]:
+    """Component scores from ride totals and the weather score at home.
+
+    Works on one ride or on arrays of them.
+    """
     metres = np.maximum(totals["length"], 1)
     return {
         "quiet_riding": score.quiet_riding_score(metres / np.maximum(totals["effort"], 1)),
         "climbing": score.climbing_score(totals["rise"] / metres * 1000, biggest_climb),
         "scenery": totals["scenery"] / metres,
-        "rideable_days": score.rideable_days_score(totals["days"] / metres),
+        "rideable_days": weather + 0 * metres,
         "flow": score.flow_score(totals["stops"] / metres * 1000),
     }
 
@@ -150,13 +153,16 @@ class RideFinder:
         self.riding, self.weights = riding, weights
         self.measures = arc_measures(riding)
         self.z = riding.network.nodes["z"].to_numpy(float)
+        self.weather = riding.network.nodes["weather"].to_numpy(float)
         self.xy = riding.network.nodes[["x", "y"]].to_numpy(float)
         column = dict(zip(MEASURES, self.measures.T, strict=True))
         length = column["length"]
         # Judge each arc alone, spreading its stop over 300 m so short streets aren't ruled out.
         alone = column | {"stops": column["stops"] * length / np.maximum(length, 300)}
         slope = np.where(length > 30, column["rise"] / np.maximum(length, 1) * 1000, 0)
-        appeal = ride_values(alone, ride_scores(alone, slope * 4), weights)
+        appeal = ride_values(
+            alone, ride_scores(alone, slope * 4, self.weather[riding.arcs.tail]), weights
+        )
         self.costs = []
         for dullness, busy in SEARCHES:
             cost = (
@@ -197,7 +203,7 @@ class RideFinder:
                 )
                 if len(ok):
                     total = {k: v[ok] for k, v in total.items()}
-                    parts = ride_scores(total, climb_guess[ok])
+                    parts = ride_scores(total, climb_guess[ok], self.weather[door])
                     value = ride_values(total, parts, self.weights)
                     found.append(pd.DataFrame({"at": near[ok], "i": i, "j": j, "value": value}))
         if not found:
@@ -224,7 +230,10 @@ class RideFinder:
         totals = dict(zip(MEASURES, self.measures[path].sum(axis=0), strict=True))
         z = self.z[np.append(arcs.tail[path], arcs.head[path[-1]])]
         climb = biggest_climb(z, self.riding.length[arcs.street[path]])
-        parts = {k: float(v) for k, v in ride_scores(totals, climb).items()}
+        parts = {
+            k: float(v)
+            for k, v in ride_scores(totals, climb, self.weather[arcs.tail[path[0]]]).items()
+        }
         km = totals["length"] / 1000
         turn_door = arcs.tail[path[0]]
         raw = {

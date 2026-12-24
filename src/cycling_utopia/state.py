@@ -25,6 +25,7 @@ from cycling_utopia.components import (
     add_terrain_and_land,
     add_weather,
 )
+from cycling_utopia.conditions import car_speed, home_weather
 from cycling_utopia.counts import hpms_traffic, use_counts
 from cycling_utopia.network import Network
 from cycling_utopia.state_roads import PROJECTION
@@ -299,6 +300,14 @@ def main(state: str) -> None:
     )
     nodes["z"] = heights.groupby("node_id")["z"].mean()
 
+    s["car_mph"] = car_speed(s, s["geometry"].to_numpy())
+    # A little wider than the state, so that coasts find a cell over land.
+    west, south, east, north = box.bbox()
+    weather = state_weather((west - 0.1, south - 0.1, east + 0.1, north + 0.1))
+    first_day = f"{download.YEARS[0]}-01-01"
+    nodes["weather"] = home_weather(x, y, PROJECTION[state], weather, first_day)
+    del weather
+
     cars = np.maximum(table_traffic(s), s[["flow"]].to_numpy() * np.array(FLOW_RANGE))
     for level in cars:
         s[f"cars_{level}"] = np.where(s["car_ok"], cars[level], 0.0)
@@ -311,6 +320,7 @@ def main(state: str) -> None:
     nodes.to_parquet(folder / "ready-nodes.parquet")
     missing = s[["rise", "canopy", "rideable_days", "cars_middle"]].isna().sum()
     print("missing values:", missing.to_dict(), "nodes without height:", nodes["z"].isna().sum())
+    print("nodes without weather:", nodes["weather"].isna().sum())
 
 
 if __name__ == "__main__":

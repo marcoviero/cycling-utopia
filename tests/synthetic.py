@@ -36,6 +36,7 @@ class Builder:
         nodes = pd.DataFrame(self.points, columns=["x", "y"])
         nodes["population"] = self.people
         nodes["z"] = 0.0
+        nodes["weather"] = 1.0
         nodes["signal"] = nodes["all_way_stop"] = False
         # The same dull, flat, sunny land everywhere, so only the streets differ.
         flat = {

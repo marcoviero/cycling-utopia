@@ -33,6 +33,11 @@ def rideable_days_score(days_per_year):
     return scale(days_per_year, 120, 300)
 
 
+def weather_score(days_per_year, worst_season_share):
+    """The year's good days, and the share of good days in its worst three months in a row."""
+    return np.sqrt(rideable_days_score(days_per_year) * scale(worst_season_share, 0, 2 / 3))
+
+
 def flow_score(stops_per_km):
     return scale(stops_per_km, 3.0, 0.2)
 

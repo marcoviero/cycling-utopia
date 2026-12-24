@@ -16,6 +16,7 @@ STREET_DEFAULTS = {
     "urban": True,
     "lanes": np.nan,
     "speed_mph": np.nan,
+    "car_mph": 25.0,  # how fast cars really go
     "oneway": False,
     "paved": True,  # False only when known to be unpaved
     "public": True,
