@@ -1,8 +1,10 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from cycling_utopia import search
 from cycling_utopia.network import Network
+from cycling_utopia.score import RIDE_MIX, VARIETY, WEIGHTS
 from cycling_utopia.search import CELL_WIDTH_M, hex_centre, hex_of, lived_in, possible_homes
 from cycling_utopia.state import part_of
 
@@ -63,3 +65,22 @@ def test_gravel_passes_choose_cells_from_their_own_first_pass(monkeypatch, tmp_p
     for name in ("second", "second-gravel", "lived-in-gravel"):
         assert len(search.choose_cells("x", name)) == 2
     assert asked == ["first", "first-gravel", "first-gravel"]
+
+
+def test_rescoring_a_cell_uses_its_saved_rides(tmp_path):
+    parts = dict.fromkeys(WEIGHTS, 0.8)
+    ride = {"door": 5, "traffic": "middle", **parts}
+    rides = [
+        ride | {"ride_m": ride_m, "rank": rank, "value": value}
+        for ride_m in RIDE_MIX
+        for rank, value in ((1, 0.9), (2, 0.8))
+    ]
+    pd.DataFrame(rides).to_parquet(tmp_path / "rides-1_-2.parquet")
+    old = {"total": 0.1, **parts, "worth_riding": 0, "traffic": "middle", "q": 1, "r": -2}
+    homes = pd.DataFrame([old | {"door": 5}, old | {"door": 6}])  # home 6 found no ride
+    homes.to_parquet(tmp_path / "scores-1_-2.parquet")
+    search.rescore_cell(tmp_path / "scores-1_-2.parquet")
+    new = pd.read_parquet(tmp_path / "scores-1_-2.parquet")
+    assert list(new.columns) == list(homes.columns)
+    assert new["total"].tolist() == pytest.approx([0.9 * VARIETY[1], 0])
+    assert new["worth_riding"].tolist() == [4, 0]

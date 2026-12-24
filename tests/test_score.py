@@ -44,7 +44,7 @@ def test_anchors():
 
 def test_poor_extra_rides_have_no_effect():
     assert rides_score([0.9]) == rides_score([0.9, 0.69]) == rides_score([0.9, 0.5, 0.1])
-    assert rides_score([0.9, 0.8]) == pytest.approx(0.9 * 0.95)
+    assert rides_score([0.9, 0.8]) == pytest.approx(0.9 * 0.90)
     assert rides_score([0.9, 0.8, 0.7]) == pytest.approx(0.9)
     assert rides_score([]) == 0
 

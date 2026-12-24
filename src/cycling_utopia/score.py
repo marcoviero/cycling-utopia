@@ -43,7 +43,7 @@ def flow_score(stops_per_km):
 
 
 WORTH_RIDING = 0.70
-VARIETY = (0.90, 0.95, 1.00)  # with 0, 1 or 2 other rides worth doing
+VARIETY = (0.80, 0.90, 1.00)  # with 0, 1 or 2 other rides worth doing
 
 
 def rides_score(values: list[float]) -> float:

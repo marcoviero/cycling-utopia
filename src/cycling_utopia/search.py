@@ -11,6 +11,9 @@ Run after state.py:
 Add -gravel to first, second or lived-in for riders who don't mind gravel. Without it, rides stay
 on pavement. Run surface.py first, which says which roads are which.
 
+After a change to how rides are combined, `search california rescore first second` scores the
+finished cells of those passes again from their saved rides. Don't name a pass that is running.
+
 Finished cells are kept, so it can be stopped and started again.
 """
 
@@ -18,6 +21,7 @@ import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from multiprocessing import get_context
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -178,6 +182,27 @@ def score_cell(state: str, q: int, r: int, x: float, y: float, pass_name: str) -
     scores.assign(q=q, r=r).to_parquet(folder / f"scores-{q}_{r}.parquet")
 
 
+def rescore_cell(scores_file: Path) -> None:
+    """Score a finished cell's homes again from their saved rides."""
+    old = pd.read_parquet(scores_file)
+    rides = pd.read_parquet(scores_file.with_name(scores_file.name.replace("scores", "rides", 1)))
+    new = pd.concat(
+        [score_doors(rides[rides["traffic"] == level], own["door"]).assign(traffic=level)
+         for level, own in old.groupby("traffic", sort=False)]
+    )  # fmt: skip
+    new = new.assign(q=old["q"].iloc[0], r=old["r"].iloc[0])[list(old.columns)]
+    part = scores_file.with_suffix(".part")
+    new.to_parquet(part)
+    part.replace(scores_file)
+
+
+def rescore(state: str, passes: list[str]) -> None:
+    files = [f for p in passes for f in sorted((PROCESSED / state / p).glob("scores-*.parquet"))]
+    with ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn")) as pool:
+        list(pool.map(rescore_cell, files, chunksize=20))
+    print(f"{len(files)} cells scored again")
+
+
 def summary(state: str, pass_name: str) -> pd.DataFrame:
     """Median score and components per cell and traffic level."""
     files = sorted((PROCESSED / state / pass_name).glob("scores-*.parquet"))
@@ -259,6 +284,9 @@ def check_known(state: str) -> None:
 
 
 if __name__ == "__main__":
-    state_name, step = sys.argv[1:]
-    prepare(state_name)
-    check_known(state_name) if step == "known" else run_pass(state_name, step)
+    state_name, step, *passes = sys.argv[1:]
+    if step == "rescore":
+        rescore(state_name, passes)
+    else:
+        prepare(state_name)
+        check_known(state_name) if step == "known" else run_pass(state_name, step)

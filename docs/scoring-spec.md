@@ -206,6 +206,17 @@ Written before any place was scored with it. The author looked at the California
 
 **What must hold:** the author's order of the five rated places (Woodside, then Atlanta and Pasadena, then Portland, then the San Fernando Valley), and Kings Mountain and Cañada Road staying at an effort near 1. If either breaks, it is reported before anything else is run.
 
+## Version 11: variety counts twice as much
+
+Written before any place was scored with it, at the author's request. They once said Woodside "occasionally felt limited".
+
+- The variety factor at each ride length becomes **0.80** if no other ride is worth doing, **0.90** with one other, 1.00 with two. It was 0.90 and 0.95.
+- Everything else about it stays as in version 4, including the 0.70 a ride needs to count, so poor extra rides still have no effect. Doubling is a choice, not a measurement.
+- Only the best three rides per length are looked for. So this can lower places with one or two good rides, but can't tell three good rides from ten. It isn't expected to change Woodside, whose homes nearly all have three.
+- Rides are found exactly as before, so finished cells are scored again from their saved rides.
+
+**Prediction:** places with middling rides fall by up to a further 11%, and those whose rides are nearly all worth doing hardly move. The order of the five rated places stays the same.
+
 ## Statewide search: California
 
 Written before any statewide code was run. The question changes from "how good is this place?" to "where in the state are the best places?". The scoring rules stay exactly as frozen.
@@ -396,3 +407,9 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - Cells with enough homes on paved roads: Oregon 860 (was 1,153), California 3,642 (was 4,439). Cells with at least 5,000 people stay at 164 and 1,250.
   - Statewide check with the new surfaces: Portland 0.48 (0.49), Pasadena 0.49 (0.49 in version 9), San Fernando Valley 0.35 (0.33), Woodside 0.72, as in the version 8 check, because of the homes drawn.
   - The five single places and the city map still use version 9 or older surfaces.
+- 2026-12-24: **version 11, variety counts twice as much**, at the author's request. The five rated places, scored again from their version 9 rides: Woodside 0.88 (was 0.88), Atlanta 0.53 (0.60), Pasadena 0.44 (0.49), Portland 0.44 (0.49), San Fernando Valley 0.29 (0.33). The order holds, and Pasadena and Portland are still tied.
+  - Woodside barely moves, as predicted, so this doesn't capture that it "felt limited". That would need more than three rides per length.
+  - Atlanta, Pasadena and Portland lose about 11% because few of their rides reach 0.70, not because rides there are all alike. Atlanta falls although the author likes its loops.
+  - With the old factors, scoring again from saved rides gives the same scores for 75 Oregon cells tried.
+  - **It hardly changes Oregon's order** on pavement: rank correlation 0.999 over the first-pass scores of the 164 cells with at least 5,000 people, and 0.993 over the 450 cells scored in full. Most homes there have few rides that reach 0.70, so nearly every place loses about the same. The cells picked for full scoring still cover the new first-pass top 215.
+  - Oregon's pavement passes were run with the old factors, and are scored again from their saved rides before being ranked.
