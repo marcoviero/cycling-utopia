@@ -282,3 +282,10 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - No low places were named, so this can show whether the model misses good places, but not whether it wrongly praises bad ones. The San Fernando Valley, rated 3 or lower earlier, is the only low one on record.
   - How it is judged: a place counts as found if any cell centred within 10 km of its centre is among the 300 that reach the second pass. That is generous, so the share of all scored cells that would pass the same way is reported beside it. The median rank of the cells within 10 km is reported too, because San Diego is a large city. The three Peninsula towns count once.
   - The author already knows these places as a rider, and some may be on the list for being well known. This is a check on the model, not proof.
+- 2026-12-23: **More expectations from the author**, added to the same file, still before any cell was scored.
+  - High: Bodega Bay, from a long ride there, and Marin, from its reputation among cyclists.
+  - Low: Orange County, Anaheim, Modesto and Bakersfield. Sacramento is a weaker low: perhaps too hot, with hills too far away.
+  - Unsure: Davis, which has a lot of bike infrastructure but perhaps poor road riding around it. Petaluma, Santa Rosa and Healdsburg, where the riding should be superb unless fast traffic dominates the roads.
+  - How the low places are judged: the median cell within 10 km of the centre should be in the lower half of all scored cells. Orange County is large and varied, so it is judged around Santa Ana. Whether any cell nearby reaches the top 300 is reported as well.
+  - The unsure places are reported with their components, and not counted as right or wrong.
+  - The model has no measure of how fast traffic goes, only how much there is. If wine country scores well, fast roads are a known way for that to be wrong.
