@@ -1,0 +1,159 @@
+"""Group a state's best cells into named regions, and run the checks on them.
+
+Run after search.py: uv run python -m cycling_utopia.regions california
+"""
+
+import sys
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+import shapely
+from pyproj import Transformer
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+
+from cycling_utopia.areas import INTERIM, ROOT
+from cycling_utopia.search import LIVED_IN_PEOPLE, summary
+from cycling_utopia.state_roads import PROJECTION
+
+RANKINGS = {"lived-in": LIVED_IN_PEOPLE, "second": 0}  # pass: fewest people in a cell
+SHOWN_CELLS = 300
+NEAR_M = 10_000
+STATE_CODE = {"california": "06"}
+CENSUS = ROOT / "data/raw/census"
+CENSUS_DESIGNATED = 2.0  # how much further away an unincorporated place counts as being
+
+
+def to_plane(state: str) -> Transformer:
+    return Transformer.from_crs(4326, PROJECTION[state], always_xy=True)
+
+
+def nearest_town(state: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """The town each point is nearest to, preferring real towns to census-designated ones."""
+    towns = pd.read_csv(CENSUS / f"places{STATE_CODE[state]}.txt", sep="\t")
+    towns.columns = towns.columns.str.strip()
+    names = towns["NAME"].str.replace(r" (city|town|CDP)$", "", regex=True).to_numpy()
+    tx, ty = to_plane(state).transform(towns["INTPTLONG"], towns["INTPTLAT"])
+    far = np.where(towns["NAME"].str.endswith("CDP"), CENSUS_DESIGNATED, 1.0)
+    distance = np.hypot(np.subtract.outer(x, tx), np.subtract.outer(y, ty)) * far
+    return names[distance.argmin(axis=1)]
+
+
+def group_neighbors(q: np.ndarray, r: np.ndarray) -> np.ndarray:
+    """A region number for each cell. Cells that share a side are in the same region."""
+    at = {cell: i for i, cell in enumerate(zip(q.tolist(), r.tolist(), strict=True))}
+    pairs = [
+        (i, at[a + da, b + db])
+        for (a, b), i in at.items()
+        for da, db in ((1, 0), (0, 1), (1, -1))
+        if (a + da, b + db) in at
+    ]
+    tail, head = np.array(pairs, int).reshape(-1, 2).T
+    links = coo_matrix((np.ones(len(pairs)), (tail, head)), shape=(len(at), len(at)))
+    return connected_components(links, directed=False)[1]
+
+
+def all_cells(state: str) -> pd.DataFrame:
+    """Every scored cell with its first-pass score."""
+    cells = pd.read_parquet(INTERIM / state / "cells.parquet")
+    return cells.merge(summary(state, "first").drop(columns="traffic"), on=["q", "r"])
+
+
+def ranking(state: str, pass_name: str) -> pd.DataFrame:
+    """The best cells by second-pass score, with their regions."""
+    scores = summary(state, pass_name)
+    middle = scores[scores["traffic"] == "middle"].drop(columns="traffic")
+    for level in ("low", "high"):
+        other = scores.loc[scores["traffic"] == level, ["q", "r", "total"]]
+        middle = middle.merge(other.rename(columns={"total": level}), on=["q", "r"])
+    cells = pd.read_parquet(INTERIM / state / "cells.parquet").merge(middle, on=["q", "r"])
+    best = cells.nlargest(SHOWN_CELLS, "total").reset_index(drop=True)
+    best["town"] = nearest_town(state, best["x"].to_numpy(), best["y"].to_numpy())
+    best["region"] = group_neighbors(best["q"].to_numpy(), best["r"].to_numpy())
+    return best
+
+
+def region_table(best: pd.DataFrame) -> pd.DataFrame:
+    """One row per region, best cell first."""
+    rows = []
+    for number, group in best.groupby("region"):
+        group = group.sort_values("total", ascending=False)
+        rows.append({
+            "region": number, "towns": list(dict.fromkeys(group["town"])),
+            "best": group["total"].iloc[0], "median": group["total"].median(),
+            "cells": len(group), "people": group["people"].sum(),
+        })  # fmt: skip
+    return pd.DataFrame(rows).sort_values("best", ascending=False, ignore_index=True)
+
+
+def cell_income(state: str) -> pd.DataFrame:
+    """Median over a cell's homes of the household income of their census tract."""
+    code = STATE_CODE[state]
+    tracts = pd.read_csv(CENSUS / "b19013.dat", sep="|")
+    tracts = tracts[tracts["GEO_ID"].str.startswith("1400000US" + code)]
+    income = tracts.set_index(tracts["GEO_ID"].str[9:])["B19013_E001"]
+    income = income.where(income > 0)  # large negative numbers mean "not known"
+    shapes = gpd.read_file(CENSUS / f"tracts{code}.zip")
+    homes = pd.read_parquet(INTERIM / state / "homes.parquet")
+    nodes = pd.read_parquet(INTERIM / state / "ready-nodes.parquet", columns=["x", "y"])
+    at = nodes.to_numpy()[homes["node"].to_numpy()]
+    lon, lat = to_plane(state).transform(at[:, 0], at[:, 1], direction="INVERSE")
+    home, tract = shapely.STRtree(shapes.geometry.to_numpy()).query(
+        shapely.points(lon, lat), predicate="within"
+    )
+    found = homes.iloc[home].assign(income=income.reindex(shapes["GEOID"].iloc[tract]).to_numpy())
+    return found.groupby(["q", "r"])["income"].median().reset_index()
+
+
+def income_check(state: str) -> dict:
+    cells = all_cells(state).merge(cell_income(state), on=["q", "r"]).dropna(subset="income")
+    lived = cells[cells["people"] >= LIVED_IN_PEOPLE]
+    parts = ["total", "quiet_riding", "climbing", "scenery", "rideable_days", "flow"]
+    return {
+        name: {"cells": len(t)} | t[parts].corrwith(t["income"], method="spearman").to_dict()
+        for name, t in (("all", cells), ("lived-in", lived))
+    }
+
+
+def expected_places(state: str, cells: pd.DataFrame, best: pd.DataFrame) -> pd.DataFrame:
+    """The author's list against a ranking. `cells` holds every cell that could have been in it."""
+    cells = cells.assign(rank=cells["total"].rank(ascending=False))
+    top = set(zip(best["q"], best["r"], strict=True))
+    listed = pd.read_csv(ROOT / f"docs/expected-{state}.csv")
+    x, y = to_plane(state).transform(listed["lon"], listed["lat"])
+    rows = []
+    for place, px, py in zip(listed.itertuples(), x, y, strict=True):
+        near = cells[np.hypot(cells["x"] - px, cells["y"] - py) <= NEAR_M]
+        rows.append({
+            "place": place.place, "expected": place.expected, "cells": len(near),
+            "in_top": sum(c in top for c in zip(near["q"], near["r"], strict=True)),
+            "median_rank_share": near["rank"].median() / len(cells),
+            "best": near["total"].max(), "quiet": near["quiet_riding"].median(),
+        })  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+def found_by_chance(cells: pd.DataFrame, best: pd.DataFrame) -> float:
+    """Share of all cells with one of the best within 10 km."""
+    at = shapely.points(best["x"], best["y"])
+    tree = shapely.STRtree(at)
+    hits = tree.query(shapely.points(cells["x"], cells["y"]), predicate="dwithin", distance=NEAR_M)
+    return len(np.unique(hits[0])) / len(cells)
+
+
+def main(state: str) -> None:
+    for name, row in income_check(state).items():
+        print("income,", name, {k: round(v, 2) for k, v in row.items()})
+    everything = all_cells(state)
+    for pass_name, people in RANKINGS.items():
+        cells = everything[everything["people"] >= people]
+        best = ranking(state, pass_name)
+        print(f"\n== {pass_name}: {len(cells)} cells, by chance {found_by_chance(cells, best):.2f}")
+        table = region_table(best).assign(towns=lambda t: t["towns"].str[:4].str.join(", "))
+        print(len(table), "regions\n", table.head(40).round(3).to_string())
+        print(expected_places(state, cells, best).round(2).to_string())
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

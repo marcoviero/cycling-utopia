@@ -1,0 +1,145 @@
+const data = window.CYCLING_STATE, names = data.names;
+// Finer steps at the top, where the ranked cells are.
+const CELL_STEPS = [0, .2, .4, .6, .8, .9, .95];
+const people = n => n < 100 ? "under 100 people" : Math.round(n / 100) * 100 >= 1e6
+  ? (n / 1e6).toFixed(1) + " million people" : (Math.round(n / 100) * 100).toLocaleString("en-US") + " people";
+const state = { view: 0, region: null, cell: null };
+let map, ready = false;
+
+const view = () => data.views[state.view];
+const full = i => view().cells[i];               // a ranked cell, or undefined
+const shown = c => c.people >= view().people;
+const score = i => full(i) ? full(i).score : data.cells[i].quick;
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const cellFeatures = () => ({ type: "FeatureCollection", features: data.cells.flatMap((c, i) => shown(c) ? [{
+  type: "Feature", geometry: { type: "Polygon", coordinates: [c.ring] },
+  properties: { i, full: !!full(i), picked: i === state.cell, fill: color(score(i), CELL_STEPS) } }] : []) });
+const regionFeatures = () => ({ type: "FeatureCollection", features: view().regions.map((g, k) => ({
+  type: "Feature", geometry: g.outline, properties: { picked: k === state.region } })) });
+const rideFeatures = () => ({ type: "FeatureCollection", features:
+  (state.cell !== null && full(state.cell) ? full(state.cell).rides : []).flatMap((r, k) => r ? [{
+    type: "Feature", properties: { long: k === 1 }, geometry: { type: "LineString", coordinates: decode(r.line) } }] : []) });
+
+function addLayers() {
+  map.addSource("cells", { type: "geojson", data: cellFeatures() });
+  map.addSource("regions", { type: "geojson", data: regionFeatures() });
+  map.addSource("rides", { type: "geojson", data: rideFeatures() });
+  map.addLayer({ id: "cell-fill", type: "fill", source: "cells", paint: {
+    "fill-color": ["get", "fill"], "fill-opacity": ["case", ["get", "full"], .8, .35] } });
+  map.addLayer({ id: "region-line", type: "line", source: "regions", paint: {
+    "line-color": css("--ink"), "line-width": ["case", ["get", "picked"], 3, 1] } });
+  map.addLayer({ id: "cell-line", type: "line", source: "cells", filter: ["get", "picked"],
+    paint: { "line-color": css("--series-2"), "line-width": 3 } });
+  for (const [id, long] of [["ride-long", true], ["ride-short", false]]) {
+    const filter = ["==", ["get", "long"], long], layout = { "line-join": "round" };
+    map.addLayer({ id: id + "-halo", type: "line", source: "rides", filter, layout,
+      paint: { "line-color": css("--surface"), "line-width": 7 } });
+    map.addLayer({ id, type: "line", source: "rides", filter, layout, paint: { "line-color": css("--series-2"),
+      "line-width": 3, ...(long ? { "line-dasharray": [2, 1.5] } : {}) } });
+  }
+  ready = true;
+}
+
+function fit(points, maxZoom) {
+  if (!map || !points.length) return;
+  const box = new maplibregl.LngLatBounds();
+  points.forEach(p => box.extend(p));
+  map.fitBounds(box, { padding: 40, maxZoom, duration: calm() ? 0 : 800 });
+}
+
+function pickRegion(k) {
+  state.region = k; state.cell = null; update();
+  fit(view().regions[k].cells.flatMap(i => data.cells[i].ring), 10.5);
+}
+function pickCell(i) {
+  $("tip").hidden = true;
+  state.cell = i; state.region = full(i) ? full(i).region : null; update();
+  fit([...data.cells[i].ring, ...rideFeatures().features.flatMap(f => f.geometry.coordinates)], 11.5);
+}
+
+function rides(cell) {
+  return cell.rides.map((r, k) => {
+    const i = make("i", { className: k ? "dash" : "" }); i.style.borderColor = "var(--series-2)";
+    return make("p", {}, make("span", { className: "keys" }, make("span", {}, i, k ? "A long ride" : "A short ride")),
+      r ? `${r.km} km, ${r.climb} m of climbing, about ${r.stops} stops` : "None found.");
+  });
+}
+
+function detail() {
+  const g = state.region === null ? null : view().regions[state.region];
+  const i = state.cell, box = $("rides"); box.replaceChildren(); $("radar").replaceChildren();
+  $("title").textContent = i !== null ? "Cell near " + data.cells[i].town : g ? g.name : "Pick a region";
+  $("headline").replaceChildren(); $("reason").textContent = "";
+  if (i === null && !g) {
+    $("reason").textContent = "Click a region in the list, or any cell on the map."; return;
+  }
+  const back = make("button", { textContent: "Back to California" });
+  back.onclick = () => { state.region = state.cell = null; update(); fit(data.box, 9); };
+  if (i === null) {
+    const c = full(g.cells[0]);
+    $("headline").append(make("b", { textContent: two(g.best) }), "best cell, " +
+      (g.cells.length > 1 ? `${two(g.median)} typical, ${g.cells.length} cells` : "the only one") + ", " + people(g.people));
+    $("reason").textContent = g.reason;
+    $("radar").innerHTML = radar(names, [{ name: g.name, parts: g.parts, color: "--series-1" }]);
+    const see = make("button", { textContent: "See rides from its best cell" });
+    see.onclick = () => pickCell(g.cells[0]); box.append(see, " ", back); return;
+  }
+  const c = full(i);
+  $("headline").append(make("b", { textContent: two(score(i)) }), c
+    ? `${two(c.high)} with high traffic, ${two(c.low)} with low, ` : "a rough score from 6 homes, ", people(data.cells[i].people));
+  $("radar").innerHTML = radar(names, [{ name: "This cell", parts: c ? c.parts : data.cells[i].parts, color: "--series-1" }]);
+  if (c) box.append(...rides(c), make("p", { className: "note", textContent: "Both start from the most typical of the homes scored here, not the best one." }));
+  box.append(back);
+}
+
+function lists() {
+  $("regions").replaceChildren(...view().regions.map((g, k) => {
+    const b = make("button", {}, make("span", { className: "name" }, g.name, make("b", { textContent: two(g.best) })),
+      make("small", { textContent: g.reason }));
+    b.setAttribute("aria-pressed", k === state.region); b.onclick = () => pickRegion(k);
+    return make("li", {}, b);
+  }));
+  const head = ["Region", "Best cell", "Typical cell", "High traffic", "Low traffic", "Cells", "People", ...names.map(k => LABELS[k])];
+  $("table").replaceChildren(
+    make("thead", {}, make("tr", {}, ...head.map(t => make("th", { textContent: t, scope: "col" })))),
+    make("tbody", {}, ...view().regions.map(g => make("tr", {}, ...[g.name, two(g.best), two(g.median), two(g.high), two(g.low),
+      g.cells.length, g.people < 100 ? "under 100" : (Math.round(g.people / 100) * 100).toLocaleString("en-US"), ...g.parts.map(two)]
+      .map(t => make("td", { textContent: t }))))));
+}
+
+function update() {
+  [...$("views").children].forEach((b, k) => b.setAttribute("aria-pressed", k === state.view));
+  [...$("regions").children].forEach((li, k) => li.firstChild.setAttribute("aria-pressed", k === state.region));
+  $("intro").textContent = view().about;
+  $("legend").replaceChildren(...legendSteps(CELL_STEPS), "Outlined: a ranked region. Pale: rough score.");
+  if (ready) {
+    map.getSource("cells").setData(cellFeatures()); map.getSource("regions").setData(regionFeatures());
+    map.getSource("rides").setData(rideFeatures());
+  }
+  detail();
+}
+
+data.views.forEach((v, k) => {
+  const b = make("button", { textContent: v.name });
+  b.onclick = () => { Object.assign(state, { view: k, region: null, cell: null }); $("tip").hidden = true; lists(); update(); fit(data.box, 9); };
+  $("views").append(b);
+});
+lists(); update();
+
+if (window.maplibregl) {
+  const style = () => "https://tiles.openfreemap.org/styles/" + (dark.matches ? "dark" : "positron");
+  map = new maplibregl.Map({ container: "map", style: style(), attributionControl: { compact: true },
+    bounds: data.box, fitBoundsOptions: { padding: 20 } });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+  map.on("style.load", addLayers);
+  dark.addEventListener("change", () => { ready = false; map.setStyle(style()); update(); });
+  map.on("mousemove", "cell-fill", e => {
+    const i = e.features[0].properties.i, c = data.cells[i], tip = $("tip");
+    map.getCanvas().style.cursor = "pointer";
+    tip.textContent = `Near ${c.town}: ${two(score(i))}${full(i) ? "" : " (rough)"}, ${people(c.people)}`;
+    tip.style.left = e.point.x + "px"; tip.style.top = e.point.y + "px"; tip.hidden = false;
+  });
+  map.on("mouseleave", "cell-fill", () => { $("tip").hidden = true; map.getCanvas().style.cursor = ""; });
+  map.on("click", "cell-fill", e => pickCell(e.features[0].properties.i));
+} else $("map").textContent = "The map library couldn't load. The list and table still work.";

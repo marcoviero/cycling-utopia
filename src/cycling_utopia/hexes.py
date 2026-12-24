@@ -64,11 +64,13 @@ def hex_doors(network: Network, table: pd.DataFrame) -> np.ndarray:
     return np.array(doors)
 
 
-def ride_line(ride: Ride, network: Network, finder: RideFinder) -> shapely.LineString:
+def ride_line(ride: Ride, network: Network, finder: RideFinder, lines=None) -> shapely.LineString:
+    """A ride drawn on the map. `lines` gives a street's line when the network doesn't hold it."""
     arcs, s = finder.riding.arcs, network.streets
+    lines = s["geometry"] if lines is None else lines
     points = []
     for arc in ride.arcs:
-        line = shapely.get_coordinates(s["geometry"][arcs.street[arc]])
+        line = shapely.get_coordinates(lines[arcs.street[arc]])
         points.append(line if s["u"][arcs.street[arc]] == arcs.tail[arc] else line[::-1])
     return shapely.LineString(np.vstack(points)).simplify(SIMPLIFY_M)
 

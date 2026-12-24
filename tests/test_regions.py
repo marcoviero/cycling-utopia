@@ -1,0 +1,42 @@
+import numpy as np
+import pandas as pd
+
+from cycling_utopia.regions import found_by_chance, group_neighbors, region_table
+from cycling_utopia.search import hex_centre
+from cycling_utopia.state_map import reason
+
+GOOD = {"quiet_riding": 1.0, "climbing": 0.95, "scenery": 0.85, "rideable_days": 0.9, "flow": 0.9}
+
+
+def test_cells_that_share_a_side_make_one_region():
+    q, r = np.array([0, 1, 1, 5, 4]), np.array([0, 0, -1, 5, 6])
+    group = group_neighbors(q, r)
+    assert group[0] == group[1] == group[2] != group[3] == group[4]
+    x, y = hex_centre(q, r)
+    touching = np.hypot(np.subtract.outer(x, x), np.subtract.outer(y, y)) < 5_001
+    assert (touching <= np.equal.outer(group, group)).all()
+
+
+def test_cells_with_no_neighbors_stay_apart():
+    assert len(set(group_neighbors(np.array([0, 9]), np.array([0, 0])))) == 2
+
+
+def test_regions_are_ordered_by_their_best_cell():
+    best = pd.DataFrame({
+        "region": [0, 0, 1], "town": ["A", "B", "C"], "total": [0.5, 0.9, 0.8],
+        "people": [10.0, 20.0, 5.0],
+    })  # fmt: skip
+    table = region_table(best)
+    assert table["towns"].tolist() == [["B", "A"], ["C"]]
+    assert table["median"].tolist() == [0.7, 0.8]
+    assert table["people"].tolist() == [30, 5]
+
+
+def test_chance_is_the_share_of_cells_near_a_winner():
+    cells = pd.DataFrame({"x": [0.0, 9_000, 50_000, 90_000], "y": 0.0})
+    assert found_by_chance(cells, cells.iloc[:1]) == 0.5
+
+
+def test_a_reason_names_the_weakest_part_only_when_it_is_weak():
+    assert reason(GOOD) == "Quiet roads, climbs, good weather"
+    assert reason(GOOD | {"rideable_days": 0.5}).endswith("but only about 210 good days a year")

@@ -114,7 +114,9 @@ def roads_near(state: str, x: float, y: float, radius: float = NETWORK_RADIUS_M)
         for i in range(low[0], high[0] + 1)
         for j in range(low[1], high[1] + 1)
     ]
-    streets = pd.concat([pd.read_parquet(f) for f in files if f.exists()], ignore_index=True)
+    # `row` is a street's place in ready-streets.parquet, where its line is kept.
+    tiles = [pd.read_parquet(f).rename_axis("row").reset_index() for f in files if f.exists()]
+    streets = pd.concat(tiles, ignore_index=True)
     streets = streets[np.hypot(streets["mx"] - x, streets["my"] - y) <= radius]
     whole = Network.__new__(Network)  # skip copying four million nodes
     whole.nodes, whole.streets = _nodes[state], streets

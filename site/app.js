@@ -1,34 +1,8 @@
 const data = window.CYCLING, scorer = makeScorer(data), names = scorer.names;
-const LABELS = { quiet_riding: "Quiet riding", climbing: "Climbing", scenery: "Scenery",
-  rideable_days: "Good weather", flow: "Few stops" };
-const dark = matchMedia("(prefers-color-scheme: dark)");
-// One hue, seven steps. Low scores fade toward the background in both themes.
-const STEPS = [0, .3, .4, .5, .6, .7, .8];
-const BLUES = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"];
-const ramp = () => dark.matches ? [...BLUES].reverse() : BLUES;
-const color = v => ramp()[STEPS.filter(s => v >= s).length - 1];
-const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-const $ = id => document.getElementById(id);
-const make = (tag, props = {}, ...kids) => {
-  const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e;
-};
-const two = v => v === null ? "–" : v.toFixed(2);
-
 const state = { place: 0, hex: null, level: "middle", weights: { ...data.weights }, long: data.longShare };
 let map, ready = false, current;
 
 const score = (p, level = state.level) => scorer.place(p, level, state.weights, state.long);
-
-function decode(text) {
-  const out = []; let i = 0, y = 0, x = 0;
-  const next = () => {
-    let shift = 0, value = 0, b;
-    do { b = text.charCodeAt(i++) - 63; value |= (b & 31) << shift; shift += 5; } while (b >= 32);
-    return value & 1 ? ~(value >> 1) : value >> 1;
-  };
-  while (i < text.length) { y += next(); x += next(); out.push([x / 1e5, y / 1e5]); }
-  return out;
-}
 
 const hexFeatures = () => ({ type: "FeatureCollection", features:
   data.places[state.place].cells.map((c, i) => ({
@@ -76,28 +50,6 @@ function addLayers() {
   ready = true;
 }
 
-function radar(series) {
-  const R = 88, cx = 160, cy = 118, n = names.length;
-  const at = (k, v) => { const a = 2 * Math.PI * k / n - Math.PI / 2;
-    return [cx + R * v * Math.cos(a), cy + R * v * Math.sin(a)]; };
-  const ring = v => names.map((_, k) => at(k, v).map(x => x.toFixed(1)).join(",")).join(" ");
-  let s = `<svg viewBox="0 0 320 236" role="img" aria-label="${series.map(x => x.name + ": " +
-    names.map((k, i) => LABELS[k] + " " + two(x.parts[i])).join(", ")).join("; ")}">`;
-  for (const v of [.25, .5, .75, 1])
-    s += `<polygon points="${ring(v)}" fill="none" stroke="var(${v === 1 ? "--axis" : "--grid"})"/>`;
-  names.forEach((k, i) => {
-    const [x, y] = at(i, 1), [tx, ty] = at(i, 1.13), right = tx > cx + 5, left = tx < cx - 5;
-    s += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--grid)"/>` +
-      `<text x="${tx}" y="${ty + (ty > cy ? 9 : 0)}" text-anchor="${right ? "start" : left ? "end" : "middle"}">${LABELS[k]}</text>`;
-  });
-  series.forEach(x => {
-    const pts = x.parts.map((v, k) => at(k, v));
-    s += `<polygon points="${pts.map(p => p.map(q => q.toFixed(1)).join(",")).join(" ")}" fill="var(${x.color})" fill-opacity=".12" stroke="var(${x.color})" stroke-width="2"/>`;
-    pts.forEach(([a, b], k) => { s += `<circle cx="${a}" cy="${b}" r="4" fill="var(${x.color})" stroke="var(--surface)" stroke-width="2"><title>${x.name}, ${LABELS[names[k]]}: ${two(x.parts[k])}</title></circle>`; });
-  });
-  return s + "</svg>";
-}
-
 function detail() {
   const p = data.places[state.place], hex = state.hex === null ? null : current.cells[state.hex];
   $("title").textContent = hex ? "A hexagon in " + p.name : p.name;
@@ -108,7 +60,7 @@ function detail() {
     `${two(range[0])} with high traffic, ${two(range[1])} with low`);
   const series = [{ name: p.name, parts: current.parts, color: "--series-1" }];
   if (hex) series.push({ name: "This hexagon", parts: hex.parts, color: "--series-2" });
-  $("radar").innerHTML = radar(series);
+  $("radar").innerHTML = radar(names, series);
   if (hex) {
     const keys = make("div", { className: "keys" });
     series.forEach(x => { const i = make("i"); i.style.borderColor = `var(${x.color})`;
@@ -141,12 +93,7 @@ function table() {
   $("table").replaceChildren(make("thead", {}, head), make("tbody", {}, ...rows));
 }
 
-function legend() {
-  const steps = make("div", { className: "steps" });
-  ramp().forEach((c, i) => { const b = make("i"); b.style.background = c;
-    steps.append(make("div", {}, b, i ? STEPS[i].toFixed(1) : "0")); });
-  $("legend").replaceChildren(dark.matches ? "Score, lighter is better" : "Score, darker is better", steps, "Faint: not enough data");
-}
+const legend = () => $("legend").replaceChildren(...legendSteps(STEPS), "Faint: not enough data");
 
 function update() {
   current = score(data.places[state.place]);
