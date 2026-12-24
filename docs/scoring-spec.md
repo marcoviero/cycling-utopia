@@ -187,6 +187,25 @@ Written **after** test 3b failed. All 89 usable labels have been used, so nothin
 - This is the last rule change before the freeze. If the order Woodside, Atlanta, San Fernando Valley breaks, work stops and the held-out places stay locked.
 - The road test is reported as failed whatever the held-out places show.
 
+## Version 9: fast traffic and terrible seasons
+
+Written before any place was scored with it. The author looked at the California ranking, said Twentynine Palms shouldn't lead it, approved the weather change, and asked for fast traffic to count heavily against a road. This ends the freeze at `model-frozen`, so **results for every place from here on are fitted to the author's views, not tests of them.** Desert and grassland still count as scenery, as the author wishes.
+
+**Fast traffic.**
+
+- **Speed of cars:** the mapped speed limit, or the typical one for the road's class where it isn't mapped, but no faster than the road's curves allow at a sideways pull of 2.5 m/s² (a quarter of gravity). Typical limits are the medians of California's mapped ones, in the country / in town: trunk 55/45, primary 55/40, secondary 45/35, tertiary 40/30, unclassified 35/25, the rest 25.
+- **Traffic felt** is multiplied by (speed / 35 mph) to the 4th power above 35 mph. On a road without space for bikes, the 5,000 cars a day that feel easy become about 2,900 at 40 mph, 1,800 at 45, 1,200 at 50 and 800 at 55. That is close to the Level of Traffic Stress tables, which put mixed traffic at 40 mph or more in the worst class from about 1,500 cars a day.
+- With a bike lane or shoulder the power is 2, on top of the halving already in use. The author's words on Cañada Road (posted 50 mph, bike lanes, about 2,900 cars), "about the same as an empty road", ask for that.
+- Speed makes a road harder and miserable, up to 5 times the effort. It doesn't make it "busy": only traffic does, so the 805 m limit is unchanged and a quick stretch can still link two good roads.
+
+**Weather.**
+
+- It is measured at home, not along the ride.
+- A good day has under 1 mm of rain, a mean above 40°F and a high **below 95°F** (was 100°F).
+- The score is the geometric mean of two parts: good days a year (0 at 120, 1 at 300, as before), and the share of good days in the worst three months in a row (0 at none, 1 at two days in three). Wet winters count as much as hot summers.
+
+**What must hold:** the author's order of the five rated places (Woodside, then Atlanta and Pasadena, then Portland, then the San Fernando Valley), and Kings Mountain and Cañada Road staying at an effort near 1. If either breaks, it is reported before anything else is run.
+
 ## Statewide search: California
 
 Written before any statewide code was run. The question changes from "how good is this place?" to "where in the state are the best places?". The scoring rules stay exactly as frozen.
