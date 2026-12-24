@@ -289,3 +289,9 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - How the low places are judged: the median cell within 10 km of the centre should be in the lower half of all scored cells. Orange County is large and varied, so it is judged around Santa Ana. Whether any cell nearby reaches the top 300 is reported as well.
   - The unsure places are reported with their components, and not counted as right or wrong.
   - The model has no measure of how fast traffic goes, only how much there is. If wine country scores well, fast roads are a known way for that to be wrong.
+- 2026-12-23: **Statewide check 1 failed as written.** Middle scores from the statewide roads: Pasadena 0.58 (official 0.60), San Fernando Valley 0.36 (0.34), but Woodside 0.72 (0.87). The order held. No California cell had been scored.
+  - Cause: the draw of homes, not the data. The check used new random homes. With the same 30 homes on both datasets, the medians are Woodside 0.868 against 0.873, Pasadena 0.597 against 0.601 and the valley 0.345 against 0.342, and no home differs by more than 0.05.
+  - **The check is replaced, after seeing it fail,** by that same-homes comparison, which all three places pass. The original assumed that any gap meant bad data, which was wrong.
+  - **Correction to earlier results.** With 180 homes each, the medians are **Woodside 0.78**, Pasadena 0.58 and San Fernando Valley 0.35. Woodside's official 0.87 was a lucky draw: 30 homes there give 0.73 to 0.85 nine times in ten. The other two are steady, within about 0.03. Atlanta and Portland haven't been checked this way. The order of these three doesn't change.
+  - Test 1's 1,000 runs varied weights and traffic but always used the same homes, so they understated the uncertainty.
+  - The first pass keeps 6 homes per cell. In mixed terrain like Woodside that is rough, about 0.07 either way. Check 2 decides whether the cut has to be widened.
