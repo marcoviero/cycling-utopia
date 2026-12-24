@@ -1,4 +1,4 @@
-"""Pack a state's ranked cells and regions into site/state-data.js for the state map.
+"""Pack a state's ranked cells and regions into site/state-data-<state>.js for the state map.
 
 Run after search.py:
   uv run python -m cycling_utopia.state_map california rides   find routes to draw, one home a cell
@@ -33,7 +33,7 @@ from cycling_utopia.search import CELL_WIDTH_M, roads_near
 
 PARTS = list(WEIGHTS)
 VIEWS = {
-    "lived-in": ("Where people live", "Only cells with at least 5,000 people. The best 300 of them are ranked."),
+    "lived-in": ("Where people live", "Only cells with at least 5,000 people. The best of them, up to 300, are ranked."),
     "second": ("Everywhere", "Every cell with homes, including nearly empty country. The best 300 are ranked."),
 }  # fmt: skip
 STRENGTHS = {
@@ -97,7 +97,7 @@ class Lines:
 
 
 def cell_routes(state: str, pass_name: str, q: int, r: int, x: float, y: float) -> pd.DataFrame:
-    """The best ride of each length from a cell's typical home, with its line."""
+    """The best rides of each length from a cell's typical home, with their lines."""
     network = roads_near(state, x, y)
     lines = Lines(state, network.streets["row"].to_numpy())
     home = typical_home(state, pass_name, q, r)
@@ -106,9 +106,11 @@ def cell_routes(state: str, pass_name: str, q: int, r: int, x: float, y: float) 
     rows = []
     for ride_m in RIDE_MIX:
         finder.prepare(np.array([door]), ride_m)
-        for ride in finder.best_rides(door, ride_m)[:1]:
+        for rank, ride in enumerate(finder.best_rides(door, ride_m), start=1):
             line = shapely.to_wkb(ride_line(ride, network, finder, lines))
-            rows.append({"ride_m": ride_m, "value": ride.value, **ride.raw, "line": line})
+            rows.append(
+                {"ride_m": ride_m, "rank": rank, "value": ride.value, **ride.raw, "line": line}
+            )
     return pd.DataFrame(rows).assign(q=q, r=r, door=home, ranking=pass_name)
 
 
@@ -143,7 +145,7 @@ def packed_route(row, state: str) -> dict:
     xy = shapely.get_coordinates(shapely.from_wkb(row.line))
     degrees = np.column_stack(to_plane(state).transform(*xy.T, direction="INVERSE"))
     return {
-        "km": round(row.ride_km, 1), "climb": round(row.climb_per_km * row.ride_km),
+        "score": round(row.value, 2), "km": round(row.ride_km, 1), "climb": round(row.climb_per_km * row.ride_km),
         "stops": round(row.stops_per_km * row.ride_km), "line": encode(degrees),
     }  # fmt: skip
 
@@ -152,7 +154,9 @@ def view_data(state: str, pass_name: str, number: dict, rings: np.ndarray) -> di
     routes = pd.read_parquet(PROCESSED / state / f"routes-{pass_name}.parquet")
     best = ranking(state, pass_name)
     best["i"] = [number[c] for c in zip(best["q"], best["r"], strict=True)]
-    drawn = {(row.q, row.r, row.ride_m): packed_route(row, state) for row in routes.itertuples()}
+    drawn: dict = {}
+    for row in routes.sort_values("rank").itertuples():
+        drawn.setdefault((row.q, row.r, row.ride_m), []).append(packed_route(row, state))
     cells, regions = {}, []
     for place, region in enumerate(region_table(best).itertuples()):
         group = best[best["region"] == region.region].sort_values("total", ascending=False)
@@ -160,7 +164,7 @@ def view_data(state: str, pass_name: str, number: dict, rings: np.ndarray) -> di
             cells[c.i] = {
                 "score": round(c.total, 3), "low": round(c.low, 3), "high": round(c.high, 3),
                 "parts": [round(getattr(c, k), 3) for k in PARTS], "region": place,
-                "rides": [drawn.get((c.q, c.r, ride_m)) for ride_m in sorted(RIDE_MIX)],
+                "rides": [drawn.get((c.q, c.r, ride_m), []) for ride_m in sorted(RIDE_MIX)],
             }  # fmt: skip
         parts = group[PARTS].median()
         shape = shapely.unary_union(shapely.polygons(rings[group["i"]]), grid_size=1e-4)
@@ -195,7 +199,7 @@ def main(state: str) -> None:
         ],
         "views": [view_data(state, name, number, rings) for name in VIEWS],
     }  # fmt: skip
-    path = ROOT / "site/state-data.js"
+    path = ROOT / f"site/state-data-{state}.js"
     path.write_text("window.CYCLING_STATE = " + json.dumps(data, separators=(",", ":")) + ";\n")
     print(f"{path.stat().st_size / 1e6:.1f} MB")
 

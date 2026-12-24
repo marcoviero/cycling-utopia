@@ -3,7 +3,7 @@ const data = window.CYCLING_STATE, names = data.names;
 const CELL_STEPS = [0, .2, .4, .6, .8, .9, .95];
 const people = n => n < 100 ? "under 100 people" : Math.round(n / 100) * 100 >= 1e6
   ? (n / 1e6).toFixed(1) + " million people" : (Math.round(n / 100) * 100).toLocaleString("en-US") + " people";
-const state = { view: 0, region: null, cell: null };
+const state = { view: 0, region: null, cell: null, ride: [0, 0] };  // ride: which short and long one to draw
 let map, ready = false;
 
 const view = () => data.views[state.view];
@@ -18,7 +18,7 @@ const cellFeatures = () => ({ type: "FeatureCollection", features: data.cells.fl
 const regionFeatures = () => ({ type: "FeatureCollection", features: view().regions.map((g, k) => ({
   type: "Feature", geometry: g.outline, properties: { picked: k === state.region } })) });
 const rideFeatures = () => ({ type: "FeatureCollection", features:
-  (state.cell !== null && full(state.cell) ? full(state.cell).rides : []).flatMap((r, k) => r ? [{
+  (state.cell !== null && full(state.cell) ? full(state.cell).rides : []).map((list, k) => list[state.ride[k]]).flatMap((r, k) => r ? [{
     type: "Feature", properties: { long: k === 1 }, geometry: { type: "LineString", coordinates: decode(r.line) } }] : []) });
 
 function addLayers() {
@@ -54,16 +54,31 @@ function pickRegion(k) {
 }
 function pickCell(i) {
   $("tip").hidden = true;
-  state.cell = i; state.region = full(i) ? full(i).region : null; update();
+  state.ride = [0, 0];
+  state.cell = i; state.region = full(i) ? full(i).region : null; update(); showCell(i);
+}
+function showCell(i) {
   fit([...data.cells[i].ring, ...rideFeatures().features.flatMap(f => f.geometry.coordinates)], 11.5);
 }
 
+// Up to three rides of each length. The chosen ones are on the map.
 function rides(cell, town) {
-  return cell.rides.map((r, k) => {
-    const i = make("i", { className: k ? "dash" : "" }); i.style.borderColor = "var(--series-2)";
-    return make("p", {}, make("span", { className: "keys" }, make("span", {}, i, k ? "A long ride" : "A short ride")),
-      r ? `${r.km} km, ${r.climb} m of climbing, about ${r.stops} stops` : "None found.",
-      r ? routeLinks(`${town} ${k ? "long" : "short"} ride, ${Math.round(r.km)} km`, r.line) : "");
+  return cell.rides.map((list, k) => {
+    const what = k ? "long" : "short", i = make("i", { className: k ? "dash" : "" });
+    i.style.borderColor = "var(--series-2)";
+    const box = make("div", {}, make("p", { className: "keys" }, make("span", {}, i,
+      list.length > 1 ? `${list.length} ${what} rides, best first` : `A ${what} ride`)));
+    if (!list.length) box.append(make("p", { textContent: "None found." }));
+    list.forEach((r, n) => {
+      const pick = make("button", { className: "ride" }, `${r.km} km, ${r.climb} m of climbing, about ${r.stops} stops`,
+        make("b", { textContent: two(r.score) }));
+      pick.setAttribute("aria-pressed", n === state.ride[k]);
+      pick.onclick = () => { state.ride[k] = n; update(); showCell(state.cell); };
+      box.append(pick);
+    });
+    const r = list[state.ride[k]];
+    if (r) box.append(routeLinks(`${town} ${what} ride ${state.ride[k] + 1}, ${Math.round(r.km)} km`, r.line));
+    return box;
   });
 }
 
@@ -75,7 +90,7 @@ function detail() {
   if (i === null && !g) {
     $("reason").textContent = "Click a region in the list, or any cell on the map."; return;
   }
-  const back = make("button", { textContent: "Back to California" });
+  const back = make("button", { textContent: "Back to " + STATES[STATE] });
   back.onclick = () => { state.region = state.cell = null; update(); fit(data.box, 9); };
   if (i === null) {
     const c = full(g.cells[0]);
@@ -90,7 +105,7 @@ function detail() {
   $("headline").append(make("b", { textContent: two(score(i)) }), c
     ? `${two(c.high)} with high traffic, ${two(c.low)} with low, ` : "a rough score from 6 homes, ", people(data.cells[i].people));
   $("radar").innerHTML = radar(names, [{ name: "This cell", parts: c ? c.parts : data.cells[i].parts, color: "--series-1" }]);
-  if (c) box.append(...rides(c, data.cells[i].town), make("p", { className: "note", textContent: "Both start from the most typical of the homes scored here, not the best one. Check a route before riding it: the roads come from map data, and nobody has ridden them for this." }));
+  if (c) box.append(...rides(c, data.cells[i].town), make("p", { className: "note", textContent: "They all start from the most typical of the homes scored here, not the best one. Check a route before riding it: the roads come from map data, and nobody has ridden them for this." }));
   box.append(back);
 }
 
@@ -121,6 +136,12 @@ function update() {
   detail();
 }
 
+document.title = $("heading").textContent = "The best cycling in " + STATES[STATE];
+Object.entries(STATES).forEach(([id, name]) => {
+  const link = make("a", { href: "state.html?state=" + id, textContent: name });
+  if (id === STATE) link.setAttribute("aria-current", "page");
+  $("states").append(link);
+});
 data.views.forEach((v, k) => {
   const b = make("button", { textContent: v.name });
   b.onclick = () => { Object.assign(state, { view: k, region: null, cell: null }); $("tip").hidden = true; lists(); update(); fit(data.box, 9); };

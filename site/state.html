@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>cycling-utopia: the best cycling in California</title>
+<title>cycling-utopia: the best cycling in a state</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="state">
 <header>
-  <h1>The best cycling in California</h1>
+  <h1 id="heading"></h1>
+  <nav id="states" aria-label="State"></nav>
   <p id="intro"></p>
   <nav id="views" aria-label="Which cells to rank"></nav>
 </header>
@@ -19,7 +20,7 @@
     <ol id="regions"></ol>
   </section>
   <section id="mapbox">
-    <div id="map" role="region" aria-label="Map of California cells colored by score"></div>
+    <div id="map" role="region" aria-label="Map of cells colored by score"></div>
     <div id="legend"></div>
     <div id="tip" hidden></div>
   </section>
@@ -34,17 +35,23 @@
 <section id="compare">
   <h2>All regions</h2>
   <div class="scroll"><table id="table"></table></div>
-  <p class="note">A cell is a hexagon 5 km across. A region is a group of touching cells that are all among the best 300 of their ranking.
+  <p class="note">A cell is a hexagon 5 km across. A region is a group of touching cells that are all ranked: among the best 300, or fewer in a small state.
   Those cells are scored from up to 30 random homes; the paler ones only from 6, so treat them as rough.
   Differences of a few hundredths don't mean much, least of all in empty country, where most of the best cells are nearly tied.</p>
   <p class="note">The model knows how many cars a road carries, but not how fast they go, and nothing about house prices, shops or the cost of living somewhere remote.
   It was shaped on one rider's view of a few places, and it fails its own test of spotting quiet connector roads better than road type does.
-  Roads stop at the state line, so places near Nevada, Oregon and Arizona may score too low.</p>
+  Roads stop at the state line, so places near a border may score too low.</p>
   <p class="note">Roads © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the scored data is
   available under the <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>. Also USGS 3DEP, NLCD, gridMET, FHWA HPMS, US Census Bureau and GHSL (European Commission, JRC).</p>
 </section>
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
-<script src="state-data.js"></script>
+<script>
+  // state.html?state=oregon. Only known names, since this becomes a file name.
+  const STATES = { california: "California", oregon: "Oregon" };
+  const asked = new URLSearchParams(location.search).get("state");
+  const STATE = Object.hasOwn(STATES, asked) ? asked : "california";
+  document.write(`<script src="state-data-${STATE}.js"><\/script>`);
+</script>
 <script src="common.js"></script>
 <script src="state.js"></script>
 </body>

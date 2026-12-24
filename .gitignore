@@ -57,4 +57,4 @@ activities.csv
 
 # Built by cycling_utopia.map_data and cycling_utopia.state_map
 /site/data.js
-/site/state-data.js
+/site/state-data*.js
