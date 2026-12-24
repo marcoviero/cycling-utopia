@@ -201,6 +201,16 @@ Written before any statewide code was run. The question changes from "how good i
 - **Second pass:** the best 300 cells are scored again with 30 new random homes and all three traffic levels. The published ranking uses only the second pass, because the best of many noisy scores are partly lucky.
 - **Regions:** neighboring cells that score within the best 300 join into one region. Each region reports its best cell, its median cell, how many cells it has and how many people live there.
 
+### Two rankings: where people live, and everywhere
+
+Decided **after** seeing the first-pass scores, with the author's agreement. The scoring rules don't change.
+
+- **Where people live (the main ranking):** only cells with at least 5,000 people, about 230 per square km. That is 1,250 cells holding 37.4 of 40.9 million people. The best 300 by first-pass score are scored in full, with 30 homes and three traffic levels, and ranked by that score.
+- **Everywhere:** the ranking described above, from the best 450 cells. Empty country isn't bad, and some people want it, so the map has a switch between the two.
+- A small town can fall under 5,000 people in every cell it touches, and then shows only under "everywhere". Solvang and Bodega Bay, both on the author's list, do.
+- Check 2 for the main ranking: of the 46 check cells with enough people, all of the best 5 have a first-pass rank of 207 or better, so 300 is enough.
+- Check 4 is still judged as it was written, on "everywhere". Its result on the main ranking is reported beside it.
+
 ### One change to the traffic estimate
 
 The frozen method draws 400 starting points for car trips across an area 85 km wide. Across a state that would leave small towns out. Here each 25 km square gets up to 100 starting points of its own, with trips reaching at least 35 km. The formula is the same.
@@ -299,3 +309,4 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - The check was badly set: 300 cells is 6.8% of all cells, so the best tenth of a random sample could never mostly fit, however good the first pass was. The first pass itself is close: rank correlation 0.988 with the 30-home scores, 9 in 10 cells within 0.035. One good cell was missed by about 0.30.
   - **The cut is widened to 450 cells**, as the rule says. Regions still use the best 300, now by second-pass score, and check 4 uses the same 300.
   - **Seen before the second pass, from first-pass scores:** the top is crowded with nearly empty country. The best 300 cells all score above 0.96, and half of them hold fewer than 300 people. The scoring rules don't ask whether many people live there. The expected places were also compared with first-pass ranks at this point, so anything decided about the ranking from here on is after the fact.
+- 2026-12-23: added a ranking for cells with at least 5,000 people and made it the main one, before scoring its cells in full. See "Two rankings" above.

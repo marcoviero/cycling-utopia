@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 from cycling_utopia.network import Network
-from cycling_utopia.search import CELL_WIDTH_M, hex_centre, hex_of, possible_homes
+from cycling_utopia.search import CELL_WIDTH_M, hex_centre, hex_of, lived_in, possible_homes
 from cycling_utopia.state import part_of
 
 
@@ -40,3 +40,8 @@ def test_homes_need_a_residential_junction_that_is_connected():
     streets.loc[len(streets)] = [5, 5, "residential", True, True, True, True, False]
     nodes = pd.DataFrame({"x": np.arange(7.0), "y": 0.0})
     assert possible_homes(nodes, streets).tolist() == [1]
+
+
+def test_lived_in_cells_need_enough_people_and_come_best_first():
+    cells = pd.DataFrame({"people": [4_999.0, 5_000, 80_000], "total": [0.99, 0.4, 0.7]})
+    assert lived_in(cells)["total"].tolist() == [0.7, 0.4]

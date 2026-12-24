@@ -4,7 +4,9 @@ Run after state.py:
   uv run python -m cycling_utopia.search california known    check 1, the places already scored
   uv run python -m cycling_utopia.search california first    6 homes in every cell
   uv run python -m cycling_utopia.search california check    150 random cells, scored in full
-  uv run python -m cycling_utopia.search california second   the best 300 cells, scored in full
+  uv run python -m cycling_utopia.search california second   the best 450 cells, scored in full
+  uv run python -m cycling_utopia.search california lived-in the same for the best 300 cells
+                                                             with at least 5,000 people
 
 Finished cells are kept, so it can be stopped and started again.
 """
@@ -32,6 +34,7 @@ CELL_WIDTH_M = 5_000  # flat side to flat side
 MIN_JUNCTIONS = 10
 FIRST_DOORS, FULL_DOORS = 6, 30
 SECOND_PASS_CELLS, CHECK_CELLS = 450, 150
+LIVED_IN_PEOPLE, LIVED_IN_CELLS = 5_000, 300
 TILE_M = 50_000
 WORKERS = 6
 KNOWN = {"woodside": 0.87, "pasadena": 0.60, "san-fernando-valley": 0.34}
@@ -165,10 +168,19 @@ def choose_cells(state: str, pass_name: str) -> pd.DataFrame:
     cells = cells[cells["junctions"] >= MIN_JUNCTIONS]
     if pass_name == "check":
         return cells.sample(CHECK_CELLS, random_state=1)
+    if pass_name == "first":
+        return cells
+    first = summary(state, "first")[["q", "r", "total"]]
     if pass_name == "second":
-        best = summary(state, "first").nlargest(SECOND_PASS_CELLS, "total")
-        return cells.merge(best[["q", "r"]], on=["q", "r"])
-    return cells
+        return cells.merge(first.nlargest(SECOND_PASS_CELLS, "total")[["q", "r"]])
+    if pass_name == "lived-in":
+        return lived_in(cells.merge(first)).drop(columns="total")
+    raise ValueError(f"unknown pass: {pass_name}")
+
+
+def lived_in(cells: pd.DataFrame) -> pd.DataFrame:
+    """The best cells among those where enough people live."""
+    return cells[cells["people"] >= LIVED_IN_PEOPLE].nlargest(LIVED_IN_CELLS, "total")
 
 
 def run_pass(state: str, pass_name: str) -> None:
