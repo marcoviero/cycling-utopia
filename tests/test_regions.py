@@ -44,4 +44,7 @@ def test_a_reason_names_the_weakest_part_only_when_it_is_weak():
 
 def test_weather_words_name_the_worst_three_months():
     text = weather_text(203, 0.21, 11)
-    assert text == "about 200 good days a year, and only 21% of days from December to February"
+    assert (
+        text
+        == "about 200 good days a year, and only 21% of days are good from December to February"
+    )

@@ -361,3 +361,8 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - Weather is the weakest part nearly everywhere: the median populated cell gets 0.41. Madras, The Dalles and La Grande rank high in spite of it.
   - **Income check passes:** -0.11 over all cells, -0.05 over those with at least 5,000 people.
   - Check 2 wasn't repeated for Oregon. Every populated cell was scored in full, so the main ranking can't have lost any.
+- 2026-12-24: **a serious problem with both statewide rankings: roads with no surface tag count as paved, and in the country many aren't.** Found when the routes near Madras were looked at, after Oregon was scored.
+  - In Oregon's "everywhere" ranking, a best ride has on average 71% of its length on roads with no surface tag, and 35% on small ones (unclassified, residential, service). Many are logging, BLM or Forest Service roads. Where people live it is 62% and 29%.
+  - Of the small country roads that do have a tag, most are unpaved: named unclassified roads 87% in Oregon and 67% in California, named residential ones 57% and 54%. Even tertiary roads are 37% unpaved in Oregon, against 13% in California. Mappers may tag gravel more often than asphalt, so the true shares for untagged roads could be lower.
+  - So the top of "everywhere" in Oregon can't be trusted, and La Grande, Madras, Harbor and Springfield are in doubt where people live. The version 8 California results have the same flaw, by an amount not yet measured.
+  - California's re-score was paused in its first pass, because it uses the same assumption. No rule has changed yet.

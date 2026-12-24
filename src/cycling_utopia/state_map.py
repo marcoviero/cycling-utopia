@@ -36,9 +36,13 @@ from cycling_utopia.search import CELL_WIDTH_M, roads_near
 from cycling_utopia.state import state_weather
 
 PARTS = list(WEIGHTS)
+GRAVEL = (
+    " Many country roads have no surface on record and are taken to be paved,"
+    " so some of these rides are probably on gravel."
+)
 VIEWS = {
-    "lived-in": ("Where people live", "Only cells with at least 5,000 people. The best quarter, up to 300, are ranked."),
-    "second": ("Everywhere", "Every cell with homes, including nearly empty country. The best quarter, up to 300, are ranked."),
+    "lived-in": ("Where people live", "Only cells with at least 5,000 people. The best quarter, up to 300, are ranked." + GRAVEL),
+    "second": ("Everywhere", "Every cell with homes, including nearly empty country. The best quarter, up to 300, are ranked." + GRAVEL),
 }  # fmt: skip
 STRENGTHS = {
     "quiet_riding": "quiet roads", "climbing": "climbs", "scenery": "scenery",
@@ -69,7 +73,7 @@ def weather_text(days: float, share: float, month: int) -> str:
     names = [calendar.month_name[(int(month) + k) % 12 + 1] for k in (0, 2)]
     return (
         f"about {round(days, -1):.0f} good days a year, "
-        f"and only {round(100 * share):.0f}% of days from {names[0]} to {names[1]}"
+        f"and only {round(100 * share):.0f}% of days are good from {names[0]} to {names[1]}"
     )
 
 

@@ -68,8 +68,8 @@ def ranking(state: str, pass_name: str) -> pd.DataFrame:
         other = scores.loc[scores["traffic"] == level, ["q", "r", "total"]]
         middle = middle.merge(other.rename(columns={"total": level}), on=["q", "r"])
     cells = pd.read_parquet(INTERIM / state / "cells.parquet").merge(middle, on=["q", "r"])
-    known = pd.read_parquet(INTERIM / state / "cells.parquet", columns=["people"])["people"]
-    shown = min(SHOWN_CELLS, round((known >= RANKINGS[pass_name]).sum() * SHOWN_SHARE))
+    scored = (all_cells(state)["people"] >= RANKINGS[pass_name]).sum()
+    shown = min(SHOWN_CELLS, round(scored * SHOWN_SHARE))
     best = cells.nlargest(shown, "total").reset_index(drop=True)
     best["town"] = nearest_town(state, best["x"].to_numpy(), best["y"].to_numpy())
     best["region"] = group_neighbors(best["q"].to_numpy(), best["r"].to_numpy())
