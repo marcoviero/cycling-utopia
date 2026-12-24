@@ -187,6 +187,31 @@ Written **after** test 3b failed. All 89 usable labels have been used, so nothin
 - This is the last rule change before the freeze. If the order Woodside, Atlanta, San Fernando Valley breaks, work stops and the held-out places stay locked.
 - The road test is reported as failed whatever the held-out places show.
 
+## Statewide search: California
+
+Written before any statewide code was run. The question changes from "how good is this place?" to "where in the state are the best places?". The scoring rules stay exactly as frozen.
+
+**The author agreed to go ahead although test 3 failed and test 4 missed one of five conditions.** The plan asks for tests 1 to 4 to pass first, so this is a departure from it. The reason: this stage compares regions, and doesn't rely on naming individual connector roads.
+
+### Method
+
+- Every road in the state is measured once, with the same measures as before. Roads stop at the state line, because the road file does, so places near Nevada, Oregon and Arizona may score too low.
+- The state is divided into hexagons 5 km across (flat side to flat side). A cell is scored if it holds at least 10 connected residential junctions. Others are reported as not scored, not as bad.
+- **First pass:** 6 random homes per cell, middle traffic, short and long rides. The cell's score is the median. This uses the real ride search, not a stand-in formula, because it turned out to cost only about 2 seconds per home.
+- **Second pass:** the best 300 cells are scored again with 30 new random homes and all three traffic levels. The published ranking uses only the second pass, because the best of many noisy scores are partly lucky.
+- **Regions:** neighboring cells that score within the best 300 join into one region. Each region reports its best cell, its median cell, how many cells it has and how many people live there.
+
+### One change to the traffic estimate
+
+The frozen method draws 400 starting points for car trips across an area 85 km wide. Across a state that would leave small towns out. Here each 25 km square gets up to 100 starting points of its own, with trips reaching at least 35 km. The formula is the same.
+
+### Checks, fixed in advance
+
+1. **Same answer as before.** Woodside, Pasadena and the San Fernando Valley, scored from the statewide roads with their original centres and method, must each come within 0.05 of their official middle scores (0.87, 0.60, 0.34), in the same order. If not, the statewide data is wrong and nothing is ranked.
+2. **The first pass doesn't lose good places.** 150 random cells are scored the second-pass way. Of the best tenth among them, at least 9 in 10 must have a first-pass score high enough to reach the second pass, allowing for the 300-cell cut. If this fails, the cut is widened before any ranking is shown.
+3. **It isn't just a map of wealth.** Report the rank correlation between cell scores and median household income. Above 0.5 needs explaining before publishing.
+4. **The author's expectations.** Places the author expects to rank high and low are recorded before the author sees any ranking. This is a check only and changes no rule.
+
 ## Change log
 
 - 2026-12-21: first version, before any real data was downloaded.
@@ -250,3 +275,4 @@ Written **after** test 3b failed. All 89 usable labels have been used, so nothin
 - 2026-12-23: **How the missing-tags part of test 5 is run**, written before running it. For each of the five places, delete speed, lane and surface tags from a random 20% of roads each, estimate traffic again, and score the same 30 doors with middle traffic. It passes if no place's median moves by more than 0.05. Limits: published traffic figures stay in place, tracks and paths keep their paved tag, and it is one random draw per place. It doesn't cover roads missing from the map altogether, or wealth, which need state scale.
 - 2026-12-23: **Missing-tags part of test 5: passes** in all five places, limit 0.05. Changes in the median: Woodside +0.011, Atlanta +0.001, San Fernando Valley 0.000, Pasadena 0.000, Portland -0.002. This is an easy test. Most roads have no speed or lane tag to begin with (in Portland 43% have a speed after the deletion and 28% a lane count), and deleting tags changed how hard a road feels on only 1% of Portland's roads. It shows the scores barely use these tags, not that they survive a badly drawn map. The wealth part of test 5 has not been run.
 - 2026-12-23: **Map.** `site/` shows one home per hexagon of about 1.1 square km, scored with the frozen rules. Its place scores differ from the official ones by up to 0.02, enough to swap Atlanta (0.61) and Pasadena (0.58), which are tied for practical purposes. A hexagon scores 0 when its home can't get out within the 805 m limit on busy roads. In one Woodside hexagon that is true of 84% of the homes sampled, in another of only 42%, so a single pale hexagon can be bad luck.
+- 2026-12-23: added the statewide search and its checks, described above, before running it.
