@@ -31,7 +31,7 @@ from cycling_utopia.traffic import LEVELS
 CELL_WIDTH_M = 5_000  # flat side to flat side
 MIN_JUNCTIONS = 10
 FIRST_DOORS, FULL_DOORS = 6, 30
-SECOND_PASS_CELLS, CHECK_CELLS = 300, 150
+SECOND_PASS_CELLS, CHECK_CELLS = 450, 150
 TILE_M = 50_000
 WORKERS = 6
 KNOWN = {"woodside": 0.87, "pasadena": 0.60, "san-fernando-valley": 0.34}
