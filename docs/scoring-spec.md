@@ -239,7 +239,7 @@ Where a road's surface comes from, first match wins:
 
 1. Its surface tag in OpenStreetMap.
 2. The official surface, for roads that run along one in the Forest Service or Bureau of Land Management road files.
-3. An estimate of the chance that it is paved, from the kind of road, its name, its other tags, how built-up and populated its surroundings are, and the surfaces of nearby roads and of roads with the same name. It is fitted per state on roads whose surface is known.
+3. An estimate of the chance that it is paved, from the kind of road, its name, its other tags, how built-up and populated its surroundings are, and the surfaces of nearby roads. It is fitted per state on roads whose surface is known.
 
 - **Pavement only** uses roads known to be paved, and roads whose estimated chance is above a cut. The cut is the lowest one at which at least 90% of the length called paved, among small country roads (unclassified and residential), really is.
 - **Gravel is fine** adds gravel, compacted and plain "unpaved" roads, and every road that is only estimated to be unpaved. Roads known to be dirt, sand, grass, mud or rock stay out, and so do tracks and paths with no surface tag. Gravel costs no extra effort.
@@ -422,3 +422,10 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - **Income check passes:** 0.05 over all cells, 0.12 over those with at least 5,000 people.
 - 2026-12-24: **from California on, up to 7 rides per home and length are saved instead of 3**, as the author chose, to see whether counting more than three separates places usefully. The score and the "Good rides" column still use the first three, which come out the same either way. Oregon keeps 3 and is only redone if counting more proves useful.
   - Six homes each around Woodside, Pasadena and Portland, looking for up to 10: 2 to 9 different rides found, at about the same speed. Good ones around Woodside: 0 to 3 short, 3 to 5 long. None around Pasadena or Portland.
+- 2026-12-24: **holes in California's land data, found by a review before its new run and repaired.** The map server had sent three pictures with a rectangle left blank, and blank was read as no nature, nothing built and no trees.
+  - Land cover was missing around Oxnard, Camarillo, Newbury Park and the western Santa Monica Mountains (37,967 streets), and in the northern Imperial Valley (7,079). Tree cover was missing in southern and western Bakersfield (7,554). In trial cells, filling the gaps moved scores by up to 0.07, in both directions.
+  - **The version 8 California results and the stopped version 9 run used these files.** Oregon's have no holes.
+  - All three were downloaded again. The pixels that were there before are the same. The build now stops if more than 0.1% of a block's streets have no data.
+  - Roads and people just across the Mexican border had been counted: 647 km of roads, and about 433,000 people. They no longer are.
+  - Corrected above: the surface estimate never used roads with the same name, although the rules said so.
+  - Left as they are: 26 California roads the BLM calls "paved" aren't recognized, and its "natural improved" roads count as dirt. The traffic estimate may also halve one-way roads twice (930 km of uncounted roads in California); the evidence is mixed.

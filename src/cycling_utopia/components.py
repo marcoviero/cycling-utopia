@@ -101,6 +101,8 @@ def near_streets(network: Network, area: Area, layer: str, measure) -> np.ndarra
     with rasterio.open(RAW / area.name / f"{layer}.tif") as raster:
         data = raster.read(1).astype("float32")
         data[data == raster.nodata] = np.nan
+        if layer == "canopy":
+            data[data > 100] = np.nan  # 254 means "not processed"
         crs, transform = raster.crs, raster.transform
     near = disc_mean(np.where(np.isfinite(data), measure(data), np.nan), 100 / 30)
     px, py = Transformer.from_crs(area.utm, crs, always_xy=True).transform(x, y)

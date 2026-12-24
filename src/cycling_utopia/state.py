@@ -6,14 +6,17 @@ Finished pieces are kept, so it can be stopped and started again.
 
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from multiprocessing import get_context
+from pathlib import Path
 
+import geopandas as gpd
 import numpy as np
 import pandas as pd
 import rasterio
 import shapely
+from pyproj import Transformer
 from rasterio.features import geometry_window
 from rasterio.warp import transform_bounds
 
@@ -34,6 +37,8 @@ from cycling_utopia.traffic import CAR_TRIPS_PER_PERSON, FLOW_RANGE, _load_trips
 BLOCK_M = 100_000
 MARGIN_M = 3_000
 ORIGIN_CELL_M, ORIGINS_PER_CELL, REACH_M = 25_000, 100, 35_000
+MEXICO = {"california": ("06", 32.75)}  # census code, and a latitude just north of the border
+MOST_WITHOUT_LAND = 0.001  # of a block's streets, before it counts as a failed download
 WORKERS = 6
 GLOBAL_POPULATION = (
     "/vsicurl/https://jrc-ghsl.s3.eu-central-1.amazonaws.com/ghs-pop/r2023a/54009/100m/2020/"
@@ -192,6 +197,52 @@ def measure_blocks(state: str, network: Network) -> None:
         raise SystemExit(f"{len(failed)} blocks failed; run again to retry")
 
 
+def abroad(state: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """Which points are in Mexico. The road extract runs a little past the border."""
+    if state not in MEXICO:
+        return np.zeros(len(x), bool)
+    code, north = MEXICO[state]
+    lat = Transformer.from_crs(PROJECTION[state], 4326, always_xy=True).transform(x, y)[1]
+    tracts = gpd.read_file(RAW / "census" / f"tracts{code}.zip").to_crs(PROJECTION[state])
+    outline = shapely.union_all(tracts.geometry.to_numpy())
+    shapely.prepare(outline)
+    result = np.asarray(lat) < north
+    result[result] = ~shapely.contains_xy(outline, np.asarray(x)[result], np.asarray(y)[result])
+    return result
+
+
+def without_data(path: Path, x: np.ndarray, y: np.ndarray, crs: int) -> int:
+    """How many points fall on a pixel of a raster that has no data."""
+    with rasterio.open(path) as raster:
+        px, py = Transformer.from_crs(crs, raster.crs, always_xy=True).transform(x, y)
+        col, row = ~raster.transform * (np.asarray(px), np.asarray(py))
+        data = raster.read(1)
+        row = np.clip(row.astype(int), 0, data.shape[0] - 1)
+        col = np.clip(col.astype(int), 0, data.shape[1] - 1)
+        found = data[row, col]
+        return int((~np.isfinite(found) | (found == raster.nodata)).sum())
+
+
+def check_land(state: str, network: Network, outside: np.ndarray) -> None:
+    """Stop if a land layer has a hole. The server sometimes sends a picture with parts blank."""
+    at = middles(network)
+    block = np.floor(at / BLOCK_M).astype(int)
+    jobs = []
+    for (i, j), rows in pd.DataFrame(block).groupby([0, 1]).indices.items():
+        rows = rows[~outside[rows]]
+        for layer in ("canopy", "land_cover", "elevation"):
+            jobs.append((RAW / state / f"{i}_{j}" / f"{layer}.tif", rows))
+    with ThreadPoolExecutor(3) as pool:
+        missing = pool.map(lambda job: without_data(job[0], *at[job[1]].T, PROJECTION[state]), jobs)
+        holes = [
+            f"{path}: {n:,} of {len(rows):,} streets have no data"
+            for (path, rows), n in zip(jobs, missing, strict=True)
+            if n > max(MOST_WITHOUT_LAND * len(rows), 5)
+        ]
+    if holes:
+        raise SystemExit("Holes in the land data. Fetch these again:\n" + "\n".join(holes))
+
+
 def state_population(state: str, bounds) -> Box:
     """Cut the state out of the global population grid."""
     path = RAW / "ghsl" / f"{state}.tif"
@@ -274,7 +325,10 @@ def main(state: str) -> None:
     network = load_roads(state)
     s, nodes = network.streets, network.nodes
     print(f"{len(s):,} streets, {len(nodes):,} nodes", flush=True)
+    outside = abroad(state, *middles(network).T)
     measure_blocks(state, network)
+    check_land(state, network, outside)
+    s.loc[outside, ["public", "bike_ok"]] = False
 
     x, y = nodes["x"], nodes["y"]
     box = state_population(state, (x.min(), y.min(), x.max(), y.max()))
@@ -285,6 +339,7 @@ def main(state: str) -> None:
         nodes["population"] = pd.read_parquet(folder / "population.parquet")["population"]
     else:
         add_population(network, box)
+        nodes.loc[abroad(state, x.to_numpy(), y.to_numpy()), "population"] = 0
         print(f"{nodes['population'].sum():,.0f} people on the network", flush=True)
         s["flow"] = state_flow(network)
         nodes[["population"]].to_parquet(folder / "population.parquet")
