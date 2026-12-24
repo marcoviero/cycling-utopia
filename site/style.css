@@ -74,3 +74,9 @@ a { color: var(--series-1); }
 .ride { display: flex; justify-content: space-between; gap: .5rem; width: 100%; text-align: left; font-size: 13px; margin-top: .3rem; }
 #states { gap: 1rem; margin: .2rem 0 .5rem; }
 #states a[aria-current] { color: var(--ink); font-weight: 600; text-decoration: none; }
+#choices { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; }
+th button { background: none; border: 0; padding: 0; font-weight: inherit; text-align: inherit; }
+th button:hover { color: var(--ink); text-decoration: underline; }
+th[aria-sort] { color: var(--ink); }
+th[aria-sort] button::after { content: " ↑"; }
+th[aria-sort="descending"] button::after { content: " ↓"; }

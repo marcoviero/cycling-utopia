@@ -124,12 +124,52 @@ function lists() {
     b.setAttribute("aria-pressed", k === state.region); b.onclick = () => pickRegion(k);
     return make("li", {}, b);
   }));
-  const head = ["Region", "Best cell", "Typical cell", "High traffic", "Low traffic", "Cells", "People", ...names.map(k => LABELS[k])];
+  table();
+}
+
+// Clicking a heading sorts by it. Earlier choices settle ties, so climbing and then quiet riding
+// gives the quietest first and, among equals, the hilliest.
+const count = n => Math.round(n / 100) * 100;
+const COLUMNS = [["Region", g => g.name], ["Best cell", g => g.best], ["Typical cell", g => g.median],
+  ["High traffic", g => g.high], ["Low traffic", g => g.low], ["Cells", g => g.cells.length, String],
+  ["People", g => g.people, n => n < 100 ? "under 100" : count(n).toLocaleString("en-US")],
+  ...names.map((k, j) => [LABELS[k], g => g.parts[j]])]
+  .map(([title, value, text]) => ({ title, value, text: text ?? (v => typeof v === "string" ? v : two(v)) }));
+let sorting = [{ column: 1, down: true }];
+
+function sortBy(column) {
+  const now = sorting[0], down = now.column === column ? !now.down : column > 0;  // names start from A
+  sorting = [{ column, down }, ...sorting.filter(s => s.column !== column)];
+  table();
+  $("table").querySelectorAll("th button")[column].focus();
+}
+
+// Compares what the table shows, so 0.951 and 0.954 tie.
+function sorted(regions) {
+  const shown = (c, g) => { const v = c.value(g); return typeof v === "string" ? v : c.title === "People" ? count(v) : +v.toFixed(2); };
+  return [...regions].sort((a, b) => {
+    for (const { column, down } of sorting) {
+      const x = shown(COLUMNS[column], a), y = shown(COLUMNS[column], b);
+      const order = typeof x === "string" ? x.localeCompare(y) : x - y;
+      if (order) return down ? -order : order;
+    }
+    return 0;
+  });
+}
+
+function table() {
+  $("sorting").textContent = "Sorted by " + sorting.slice(0, 3).map(s => COLUMNS[s.column].title.toLowerCase()).join(", then ") +
+    ". Click a heading to sort by it, and again to reverse it. To sort by quiet riding and then climbing, click climbing first.";
   $("table").replaceChildren(
-    make("thead", {}, make("tr", {}, ...head.map(t => make("th", { textContent: t, scope: "col" })))),
-    make("tbody", {}, ...view().regions.map(g => make("tr", {}, ...[g.name, two(g.best), two(g.median), two(g.high), two(g.low),
-      g.cells.length, g.people < 100 ? "under 100" : (Math.round(g.people / 100) * 100).toLocaleString("en-US"), ...g.parts.map(two)]
-      .map(t => make("td", { textContent: t }))))));
+    make("thead", {}, make("tr", {}, ...COLUMNS.map((c, k) => {
+      const first = sorting[0].column === k, b = make("button", { textContent: c.title });
+      b.onclick = () => sortBy(k);
+      const th = make("th", { scope: "col" }, b);
+      if (first) th.setAttribute("aria-sort", sorting[0].down ? "descending" : "ascending");
+      return th;
+    }))),
+    make("tbody", {}, ...sorted(view().regions).map(g => make("tr", {},
+      ...COLUMNS.map(c => make("td", { textContent: c.text(c.value(g)) }))))));
 }
 
 function update() {
