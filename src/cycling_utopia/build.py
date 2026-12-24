@@ -28,7 +28,7 @@ from cycling_utopia.counts import hpms_traffic, use_counts
 from cycling_utopia.download import GRIDMET_VARIABLES, YEARS
 from cycling_utopia.network import Network
 from cycling_utopia.osm import load_network
-from cycling_utopia.rides import RideFinder, rides_from, score_doors
+from cycling_utopia.rides import N_RIDES, RideFinder, rides_from, score_doors
 from cycling_utopia.score import RIDE_MIX
 from cycling_utopia.traffic import LEVELS, estimate_traffic
 
@@ -89,11 +89,13 @@ def pick_doors(network: Network, n: int = N_DOORS, seed: int = SEED) -> np.ndarr
     return np.random.default_rng(seed).choice(options, size=n, replace=False)
 
 
-def find_rides(network: Network, doors: np.ndarray, level: str, ride_m: float) -> pd.DataFrame:
+def find_rides(
+    network: Network, doors: np.ndarray, level: str, ride_m: float, most: int = N_RIDES
+) -> pd.DataFrame:
     riding = RidingNetwork(network, network.streets[f"cars_{level}"].to_numpy(), RideRules())
     finder = RideFinder(riding)
     finder.prepare(doors, ride_m)
-    return pd.DataFrame(row for d in doors for row in rides_from(finder, d, ride_m)).assign(
+    return pd.DataFrame(row for d in doors for row in rides_from(finder, d, ride_m, most)).assign(
         traffic=level
     )
 

@@ -32,7 +32,7 @@ from cycling_utopia.regions import (
     region_table,
     to_plane,
 )
-from cycling_utopia.rides import RideFinder
+from cycling_utopia.rides import N_RIDES, RideFinder
 from cycling_utopia.score import RIDE_MIX, WEIGHTS, WORTH_RIDING
 from cycling_utopia.search import CELL_WIDTH_M, GRAVEL, roads_near
 from cycling_utopia.state import state_weather
@@ -101,13 +101,16 @@ def good_rides(rides: pd.DataFrame, homes: int) -> float:
     """Different rides worth doing from an average home, short and long, at middle traffic."""
     if homes == 0 or rides.empty:
         return 0.0
-    return float(((rides["value"] >= WORTH_RIDING) & (rides["traffic"] == "middle")).sum() / homes)
+    good = rides["value"] >= WORTH_RIDING
+    # Some states have more rides saved. Count the same number everywhere.
+    good &= (rides["rank"] <= N_RIDES) & (rides["traffic"] == "middle")
+    return float(good.sum() / homes)
 
 
 def cell_good_rides(state: str, pass_name: str, q: int, r: int) -> float:
     folder = PROCESSED / state / pass_name
     homes = pd.read_parquet(folder / f"scores-{q}_{r}.parquet", columns=["door"])["door"].nunique()
-    columns = ["value", "traffic"]
+    columns = ["value", "traffic", "rank"]
     return good_rides(pd.read_parquet(folder / f"rides-{q}_{r}.parquet", columns=columns), homes)
 
 

@@ -31,7 +31,7 @@ from cycling_utopia.areas import INTERIM, NETWORK_RADIUS_M, get_area
 from cycling_utopia.build import PROCESSED, find_rides
 from cycling_utopia.hexes import connected
 from cycling_utopia.network import Network
-from cycling_utopia.rides import score_doors
+from cycling_utopia.rides import N_RIDES, score_doors
 from cycling_utopia.score import RIDE_MIX
 from cycling_utopia.state import part_of
 from cycling_utopia.state_roads import PROJECTION
@@ -44,6 +44,8 @@ SECOND_PASS_CELLS, CHECK_CELLS = 450, 150
 LIVED_IN_PEOPLE, LIVED_IN_CELLS = 5_000, 300
 TILE_M = 50_000
 WORKERS = 8
+SAVED_RIDES = {"oregon": 3}  # rides kept per home and length, where it isn't MORE_RIDES
+MORE_RIDES = 7  # the score uses three; the rest are to see whether counting more would help
 KNOWN = {
     "california": {"woodside": 0.87, "pasadena": 0.60, "san-fernando-valley": 0.34},
     "oregon": {"portland": 0.49},
@@ -145,14 +147,18 @@ def roads_near(
 
 
 def score_homes(
-    state, x, y, homes: np.ndarray, levels, gravel: bool = False
+    state, x, y, homes: np.ndarray, levels, gravel: bool = False, most: int = N_RIDES
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Rides and scores for some homes, given as statewide node numbers."""
     network = roads_near(state, x, y, gravel)
     own = pd.Series(np.arange(network.n_nodes), index=network.nodes["node_id"])
     doors = own.loc[homes].to_numpy()
     rides = pd.concat(
-        [find_rides(network, doors, level, ride_m) for level in levels for ride_m in RIDE_MIX],
+        [
+            find_rides(network, doors, level, ride_m, most)
+            for level in levels
+            for ride_m in RIDE_MIX
+        ],
         ignore_index=True,
     )
     if "door" not in rides:  # no home found any ride at all
@@ -176,7 +182,9 @@ def score_cell(state: str, q: int, r: int, x: float, y: float, pass_name: str) -
     rng = np.random.default_rng([salt, q + 10_000, r + 10_000])
     chosen = rng.choice(homes, min(n, len(homes)), replace=False)
     levels = ("middle",) if step in ("first", "check") else LEVELS
-    rides, scores = score_homes(state, x, y, chosen, levels, gravel)
+    rides, scores = score_homes(
+        state, x, y, chosen, levels, gravel, SAVED_RIDES.get(state, MORE_RIDES)
+    )
     folder = PROCESSED / state / pass_name
     rides.assign(q=q, r=r).to_parquet(folder / f"rides-{q}_{r}.parquet")
     scores.assign(q=q, r=r).to_parquet(folder / f"scores-{q}_{r}.parquet")

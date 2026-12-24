@@ -52,7 +52,8 @@ def test_weather_words_name_the_worst_three_months():
 
 def test_good_rides_are_counted_per_home_at_middle_traffic():
     rides = pd.DataFrame({
-        "value": [0.9, 0.7, 0.69, 0.95], "traffic": ["middle", "middle", "middle", "low"],
+        "value": [0.9, 0.7, 0.69, 0.95, 0.8], "rank": [1, 2, 3, 1, 4],  # a 4th ride isn't counted
+        "traffic": ["middle", "middle", "middle", "low", "middle"],
     })  # fmt: skip
     assert good_rides(rides, 4) == 0.5
     assert good_rides(rides.iloc[:0], 4) == 0

@@ -420,3 +420,5 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - Madras falls from 0.81 (version 9) to 0.63 and 14th. The surface estimate misses many paved country roads, so remote places may score too low.
   - Small country roads with no surface tag are now 7% of a best ride's length where people live and 4% everywhere. All roads with no tag are still 45% and 47%, mostly bigger country roads, where the estimate tested well.
   - **Income check passes:** 0.05 over all cells, 0.12 over those with at least 5,000 people.
+- 2026-12-24: **from California on, up to 7 rides per home and length are saved instead of 3**, as the author chose, to see whether counting more than three separates places usefully. The score and the "Good rides" column still use the first three, which come out the same either way. Oregon keeps 3 and is only redone if counting more proves useful.
+  - Six homes each around Woodside, Pasadena and Portland, looking for up to 10: 2 to 9 different rides found, at about the same speed. Good ones around Woodside: 0 to 3 short, 3 to 5 long. None around Pasadena or Portland.

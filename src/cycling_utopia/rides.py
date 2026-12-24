@@ -183,8 +183,8 @@ class RideFinder:
             for arcs in (riding.arcs, riding.arcs.reversed())
         ]
 
-    def best_rides(self, door: int, ride_m: float) -> list[Ride]:
-        """Up to N_RIDES good rides that are at least half different, best first."""
+    def best_rides(self, door: int, ride_m: float, most: int = N_RIDES) -> list[Ride]:
+        """Up to `most` good rides that are at least half different, best first."""
         near = np.flatnonzero(np.hypot(*(self.xy - self.xy[door]).T) <= ride_m / 2)
         out_trees, back_trees = (
             [router.tree(door) for router in routers] for routers in self.routers[ride_m]
@@ -214,7 +214,7 @@ class RideFinder:
         table = table.sort_values("value", ascending=False, kind="stable")
         table = table.drop_duplicates(["cx", "cy"]).head(MAX_TRACED)
         rides = [self.trace(out_trees[r.i], back_trees[r.j], r.at) for r in table.itertuples()]
-        return pick_different(sorted(rides, key=lambda r: -r.value), self.riding)
+        return pick_different(sorted(rides, key=lambda r: -r.value), self.riding, most)
 
     def trace(self, out_tree, back_tree, turn: int) -> Ride:
         going, node = [], turn
@@ -252,7 +252,7 @@ class RideFinder:
         return Ride(path, parts, raw, float(ride_values(totals, parts, self.weights)))
 
 
-def pick_different(rides: list[Ride], riding: RidingNetwork) -> list[Ride]:
+def pick_different(rides: list[Ride], riding: RidingNetwork, most: int = N_RIDES) -> list[Ride]:
     chosen, ridden = [], np.zeros(len(riding.length), bool)
     for ride in rides:
         streets = riding.arcs.street[ride.arcs]
@@ -260,17 +260,17 @@ def pick_different(rides: list[Ride], riding: RidingNetwork) -> list[Ride]:
         if metres[ridden[streets]].sum() <= MAX_SHARED * metres.sum():
             chosen.append(ride)
             ridden[streets] = True
-            if len(chosen) == N_RIDES:
+            if len(chosen) == most:
                 break
     return chosen
 
 
-def rides_from(finder: RideFinder, door: int, ride_m: float) -> list[dict]:
+def rides_from(finder: RideFinder, door: int, ride_m: float, most: int = N_RIDES) -> list[dict]:
     """One row per ride."""
     return [
         {"door": int(door), "ride_m": ride_m, "rank": rank, "value": ride.value, **ride.parts}
         | ride.raw
-        for rank, ride in enumerate(finder.best_rides(door, ride_m), start=1)
+        for rank, ride in enumerate(finder.best_rides(door, ride_m, most), start=1)
     ]
 
 
