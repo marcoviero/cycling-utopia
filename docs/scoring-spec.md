@@ -346,3 +346,8 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - **Woodside was described as having few trees.** The words came from the middle cell of its region, which includes San Carlos. They now describe the best cell. The measured tree cover on Kings Mountain, Old La Honda and Skyline is over 50%, which is full marks.
 - 2026-12-24: Oregon's roads and measurements started. Nothing there will be scored before the author's expectations are recorded.
 - 2026-12-24: the author's expectations for Oregon, before any scoring there: they don't know the state well, but Grants Pass and Bend "seemed nice". They are recorded in `docs/expected-oregon.csv` and reported with their rank and components. They aren't a pass or fail test.
+- 2026-12-24: **version 9 results**, middle traffic (low, high), version 8 in brackets: Woodside 0.88 (0.91, 0.66) [0.87], Atlanta 0.60 (0.74, 0.57) [0.59], Pasadena 0.49 (0.65, 0.37) [0.60], Portland 0.49 (0.55, 0.45) [0.49], San Fernando Valley 0.33 (0.44, 0.22) [0.34].
+  - The order holds, but only just: Pasadena is 0.494 and Portland 0.491, which is a tie. The author rates them 8 and 7. Kings Mountain and Cañada Road keep an effort near 1, as required.
+  - Pasadena's fall comes from one road. Angeles Crest Highway carries 98% of the extra effort on the short rides that used to be best from 15 homes there. It is posted at 40 mph, has no mapped shoulder and carries about 3,150 cars a day, just past the 2,900 that feel easy at that speed.
+  - The Level of Traffic Stress comparison in the version 9 rules was written from memory and still has to be checked against the source.
+  - Oregon is scored next with these rules. California waits for the author's view of Angeles Crest, since it takes most of a day.
