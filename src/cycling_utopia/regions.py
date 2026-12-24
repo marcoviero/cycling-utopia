@@ -18,7 +18,7 @@ from cycling_utopia.search import LIVED_IN_PEOPLE, summary
 from cycling_utopia.state_roads import PROJECTION
 
 RANKINGS = {"lived-in": LIVED_IN_PEOPLE, "second": 0}  # pass: fewest people in a cell
-SHOWN_CELLS = 300
+SHOWN_CELLS, SHOWN_SHARE = 300, 1 / 4  # the best cells that are ranked, whichever is fewer
 NEAR_M = 10_000
 STATE_CODE = {"california": "06", "oregon": "41"}
 CENSUS = ROOT / "data/raw/census"
@@ -68,7 +68,9 @@ def ranking(state: str, pass_name: str) -> pd.DataFrame:
         other = scores.loc[scores["traffic"] == level, ["q", "r", "total"]]
         middle = middle.merge(other.rename(columns={"total": level}), on=["q", "r"])
     cells = pd.read_parquet(INTERIM / state / "cells.parquet").merge(middle, on=["q", "r"])
-    best = cells.nlargest(SHOWN_CELLS, "total").reset_index(drop=True)
+    known = pd.read_parquet(INTERIM / state / "cells.parquet", columns=["people"])["people"]
+    shown = min(SHOWN_CELLS, round((known >= RANKINGS[pass_name]).sum() * SHOWN_SHARE))
+    best = cells.nlargest(shown, "total").reset_index(drop=True)
     best["town"] = nearest_town(state, best["x"].to_numpy(), best["y"].to_numpy())
     best["region"] = group_neighbors(best["q"].to_numpy(), best["r"].to_numpy())
     return best

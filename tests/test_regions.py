@@ -3,7 +3,7 @@ import pandas as pd
 
 from cycling_utopia.regions import found_by_chance, group_neighbors, region_table
 from cycling_utopia.search import hex_centre
-from cycling_utopia.state_map import reason
+from cycling_utopia.state_map import reason, weather_text
 
 GOOD = {"quiet_riding": 1.0, "climbing": 0.95, "scenery": 0.85, "rideable_days": 0.9, "flow": 0.9}
 
@@ -38,5 +38,10 @@ def test_chance_is_the_share_of_cells_near_a_winner():
 
 
 def test_a_reason_names_the_weakest_part_only_when_it_is_weak():
-    assert reason(GOOD) == "Quiet roads, climbs, good weather"
-    assert reason(GOOD | {"rideable_days": 0.5}).endswith("but only about 210 good days a year")
+    assert reason(GOOD, "wet") == "Quiet roads, climbs, good weather"
+    assert reason(GOOD | {"rideable_days": 0.5}, "wet").endswith("but wet")
+
+
+def test_weather_words_name_the_worst_three_months():
+    text = weather_text(203, 0.21, 11)
+    assert text == "about 200 good days a year, and only 21% of days from December to February"

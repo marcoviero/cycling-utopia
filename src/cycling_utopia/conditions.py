@@ -39,8 +39,11 @@ def car_speed(streets: pd.DataFrame, lines: np.ndarray) -> np.ndarray:
     return np.minimum(limit, np.sqrt(SIDEWAYS_PULL * radius) / MPH)
 
 
-def good_days(rain: np.ndarray, high: np.ndarray, low: np.ndarray, start: str) -> np.ndarray:
-    """Weather score from daily values, one row a day: the year's good days and its worst season."""
+def seasons(rain: np.ndarray, high: np.ndarray, low: np.ndarray, start: str) -> tuple:
+    """Good days a year, the share of good days in the worst three months, and their first month.
+
+    Takes daily values, one row a day. Months count from 0.
+    """
     good = (rain < 1) & ((high + low) / 2 > 277.6) & (high < 308.15)  # mm and kelvin
     month = pd.date_range(start, periods=len(good)).month.to_numpy()
     share = np.stack([good[month == m].mean(axis=0) for m in range(1, 13)])
@@ -50,8 +53,13 @@ def good_days(rain: np.ndarray, high: np.ndarray, low: np.ndarray, start: str) -
     count = share * days
     season = sum(np.roll(count, -k, axis=0) for k in range(3))
     season = season / sum(np.roll(days, -k, axis=0) for k in range(3))
-    result = score.weather_score(good.mean(axis=0) * 365.25, season.min(axis=0))
-    return np.where(np.isnan(rain).any(axis=0), np.nan, result)
+    return good.mean(axis=0) * 365.25, season.min(axis=0), season.argmin(axis=0)
+
+
+def good_days(rain: np.ndarray, high: np.ndarray, low: np.ndarray, start: str) -> np.ndarray:
+    """Weather score from daily values: the year's good days and its worst season."""
+    days, worst, _ = seasons(rain, high, low, start)
+    return np.where(np.isnan(rain).any(axis=0), np.nan, score.weather_score(days, worst))
 
 
 def home_weather(x, y, crs: int, weather: dict, start: str) -> np.ndarray:

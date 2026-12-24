@@ -194,7 +194,7 @@ Written before any place was scored with it. The author looked at the California
 **Fast traffic.**
 
 - **Speed of cars:** the mapped speed limit, or the typical one for the road's class where it isn't mapped, but no faster than the road's curves allow at a sideways pull of 2.5 m/s² (a quarter of gravity). Typical limits are the medians of California's mapped ones, in the country / in town: trunk 55/45, primary 55/40, secondary 45/35, tertiary 40/30, unclassified 35/25, the rest 25.
-- **Traffic felt** is multiplied by (speed / 35 mph) to the 4th power above 35 mph. On a road without space for bikes, the 5,000 cars a day that feel easy become about 2,900 at 40 mph, 1,800 at 45, 1,200 at 50 and 800 at 55. That is close to the Level of Traffic Stress tables, which put mixed traffic at 40 mph or more in the worst class from about 1,500 cars a day.
+- **Traffic felt** is multiplied by (speed / 35 mph) to the 4th power above 35 mph. On a road without space for bikes, the 5,000 cars a day that feel easy become about 2,900 at 40 mph, 1,800 at 45, 1,200 at 50 and 800 at 55. (Corrected: this first claimed support from the Level of Traffic Stress tables. See the results log, 2026-12-24.)
 - With a bike lane or shoulder the power is 2, on top of the halving already in use. The author's words on Cañada Road (posted 50 mph, bike lanes, about 2,900 cars), "about the same as an empty road", ask for that.
 - Speed makes a road harder and miserable, up to 5 times the effort. It doesn't make it "busy": only traffic does, so the 805 m limit is unchanged and a quick stretch can still link two good roads.
 
@@ -218,7 +218,7 @@ Written before any statewide code was run. The question changes from "how good i
 - The state is divided into hexagons 5 km across (flat side to flat side). A cell is scored if it holds at least 10 connected residential junctions. Others are reported as not scored, not as bad.
 - **First pass:** 6 random homes per cell, middle traffic, short and long rides. The cell's score is the median. This uses the real ride search, not a stand-in formula, because it turned out to cost only about 2 seconds per home.
 - **Second pass:** the best 300 cells are scored again with 30 new random homes and all three traffic levels. The published ranking uses only the second pass, because the best of many noisy scores are partly lucky.
-- **Regions:** neighboring cells that score within the best 300 join into one region. Each region reports its best cell, its median cell, how many cells it has and how many people live there.
+- **Regions:** neighboring cells that score within the best 300, or the best quarter of the state's cells if that is fewer, join into one region. (The quarter was added after seeing Oregon's scores. California isn't affected.) Each region reports its best cell, its median cell, how many cells it has and how many people live there.
 
 ### Two rankings: where people live, and everywhere
 
@@ -349,6 +349,15 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
 - 2026-12-24: **version 9 results**, middle traffic (low, high), version 8 in brackets: Woodside 0.88 (0.91, 0.66) [0.87], Atlanta 0.60 (0.74, 0.57) [0.59], Pasadena 0.49 (0.65, 0.37) [0.60], Portland 0.49 (0.55, 0.45) [0.49], San Fernando Valley 0.33 (0.44, 0.22) [0.34].
   - The order holds, but only just: Pasadena is 0.494 and Portland 0.491, which is a tie. The author rates them 8 and 7. Kings Mountain and Cañada Road keep an effort near 1, as required.
   - Pasadena's fall comes from one road. Angeles Crest Highway carries 98% of the extra effort on the short rides that used to be best from 15 homes there. It is posted at 40 mph, has no mapped shoulder and carries about 3,150 cars a day, just past the 2,900 that feel easy at that speed.
-  - The Level of Traffic Stress comparison in the version 9 rules was written from memory and still has to be checked against the source.
+  - **Correction: the Level of Traffic Stress comparison in the version 9 rules was wrong.** It was written from memory and gave a limit of about 1,500 cars a day at 40 mph. [Furth's original tables](https://peterfurth.sites.northeastern.edu/files/2014/05/LTS-Tables1.pdf) have no such number. They put all mixed traffic at 35 mph or more in the worst class, however few cars there are, and bike lanes too from 40 mph. A later version exists that wasn't read.
+  - So the tables agree that speed matters a lot, but are stricter than version 9, which lets a fast road with few cars, or with bike lanes, feel easy. Version 9 follows the author's own words on Cañada Road there. Its 4th power is a choice, not a published value.
   - Oregon is scored next with these rules. California waits for the author's view of Angeles Crest, since it takes most of a day.
 - 2026-12-24: the author says they avoided Angeles Crest because of fast cars. Version 9 stays as written, and Pasadena's lower score stands. This was asked after the result was known, so it supports the rule but doesn't test it. California is re-scored from the first pass on. Its version 8 results are kept.
+- 2026-12-24: **Oregon results**, version 9. 1,153 cells, 450 scored in full plus all 164 with at least 5,000 people, no errors.
+  - **The cut for regions changed after seeing the scores.** With the best 300 ranked, all 164 populated cells counted as the best, and 58 of them around Portland merged into one region. Now at most a quarter of the cells are ranked: 41 where people live, 288 everywhere. Scores and the order of cells don't change.
+  - **Where people live**, best cell of each region: Phoenix, Talent and Ashland 0.83, Madras 0.81, The Dalles 0.81, Bethany and Rockcreek (west of Portland) 0.78, St. Helens 0.77.
+  - **Bend:** its best cell scores 0.70 (low traffic 0.76, high 0.61) and ranks 23rd of 164. Its five cells rank from 23rd to 98th. Riding is quiet (0.93 in the best cell) and weather is the weak part (0.34).
+  - **Grants Pass:** three cells, 0.66 to 0.67, ranked 35th, 39th and 40th. They are more even than Bend's, but fall to about 0.40 if traffic is at the high end of the estimate.
+  - Weather is the weakest part nearly everywhere: the median populated cell gets 0.41. Madras, The Dalles and La Grande rank high in spite of it.
+  - **Income check passes:** -0.11 over all cells, -0.05 over those with at least 5,000 people.
+  - Check 2 wasn't repeated for Oregon. Every populated cell was scored in full, so the main ranking can't have lost any.

@@ -5,6 +5,7 @@ Run after search.py:
   uv run python -m cycling_utopia.state_map california         write the page's data
 """
 
+import calendar
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -14,8 +15,10 @@ import numpy as np
 import pandas as pd
 import shapely
 
+from cycling_utopia import download
 from cycling_utopia.areas import INTERIM, ROOT
 from cycling_utopia.build import PROCESSED
+from cycling_utopia.conditions import seasons
 from cycling_utopia.connectors import RidingNetwork
 from cycling_utopia.hexes import ride_line
 from cycling_utopia.map_data import encode
@@ -30,11 +33,12 @@ from cycling_utopia.regions import (
 from cycling_utopia.rides import RideFinder
 from cycling_utopia.score import RIDE_MIX, WEIGHTS
 from cycling_utopia.search import CELL_WIDTH_M, roads_near
+from cycling_utopia.state import state_weather
 
 PARTS = list(WEIGHTS)
 VIEWS = {
-    "lived-in": ("Where people live", "Only cells with at least 5,000 people. The best of them, up to 300, are ranked."),
-    "second": ("Everywhere", "Every cell with homes, including nearly empty country. The best 300 are ranked."),
+    "lived-in": ("Where people live", "Only cells with at least 5,000 people. The best quarter, up to 300, are ranked."),
+    "second": ("Everywhere", "Every cell with homes, including nearly empty country. The best quarter, up to 300, are ranked."),
 }  # fmt: skip
 STRENGTHS = {
     "quiet_riding": "quiet roads", "climbing": "climbs", "scenery": "scenery",
@@ -44,8 +48,8 @@ STRONG, WEAK = 0.90, 0.70
 LINES_PER_FILE, ROUTE_WORKERS = 50_000, 3
 
 
-def reason(parts: dict) -> str:
-    """What a region is best at, and what holds it back, in a few words."""
+def reason(parts: dict, weather: str) -> str:
+    """What a region is best at, and what holds it back, in a few words. `weather` describes it."""
     best = [STRENGTHS[k] for k in PARTS if parts[k] >= STRONG][:3]
     text = ", ".join(best).capitalize() if best else "No single strength stands out"
     worst = min(PARTS, key=lambda k: parts[k])
@@ -55,10 +59,33 @@ def reason(parts: dict) -> str:
         "quiet_riding": "traffic is hard to avoid",
         "climbing": "not much climbing",
         "scenery": "less green around the rides",
-        "rideable_days": f"only about {round(120 + 180 * parts['rideable_days'], -1):.0f} good days a year",
+        "rideable_days": weather,
         "flow": f"about {3 - 2.8 * parts['flow']:.1f} stops per km",
     }
     return text + ", but " + limits[worst]
+
+
+def weather_text(days: float, share: float, month: int) -> str:
+    names = [calendar.month_name[(int(month) + k) % 12 + 1] for k in (0, 2)]
+    return (
+        f"about {round(days, -1):.0f} good days a year, "
+        f"and only {round(100 * share):.0f}% of days from {names[0]} to {names[1]}"
+    )
+
+
+def cell_weather(state: str, best: pd.DataFrame) -> list[str]:
+    """Words for the weather in the middle of each cell."""
+    lon, lat = to_plane(state).transform(best["x"], best["y"], direction="INVERSE")
+    pad = 0.1
+    weather = state_weather((min(lon) - pad, min(lat) - pad, max(lon) + pad, max(lat) + pad))
+    grid = weather["pr"]
+    row = np.abs(np.subtract.outer(lat, grid["lat"])).argmin(axis=1)
+    col = np.abs(np.subtract.outer(lon, grid["lon"])).argmin(axis=1)
+    rain, high, low = (weather[v]["values"][:, row, col] for v in ("pr", "tmmx", "tmmn"))
+    found = seasons(rain, high, low, f"{download.YEARS[0]}-01-01")
+    known = ~np.isnan(rain).any(axis=0)
+    texts = [weather_text(*values) for values in zip(*found, strict=True)]
+    return [t if ok else "poor weather for part of the year" for t, ok in zip(texts, known)]
 
 
 def typical_home(state: str, pass_name: str, q: int, r: int) -> int:
@@ -153,6 +180,7 @@ def packed_route(row, state: str) -> dict:
 def view_data(state: str, pass_name: str, number: dict, rings: np.ndarray) -> dict:
     routes = pd.read_parquet(PROCESSED / state / f"routes-{pass_name}.parquet")
     best = ranking(state, pass_name)
+    best["weather"] = cell_weather(state, best)
     best["i"] = [number[c] for c in zip(best["q"], best["r"], strict=True)]
     drawn: dict = {}
     for row in routes.sort_values("rank").itertuples():
@@ -174,7 +202,7 @@ def view_data(state: str, pass_name: str, number: dict, rings: np.ndarray) -> di
             "low": round(group["low"].median(), 3), "high": round(group["high"].median(), 3),
             "parts": parts.round(3).tolist(),
             # Its best cell, so that a wooded town isn't described by its neighbors.
-            "reason": reason(group.iloc[0][PARTS].to_dict()),
+            "reason": reason(group.iloc[0][PARTS].to_dict(), group.iloc[0]["weather"]),
             "cells": group["i"].tolist(), "outline": shapely.geometry.mapping(shape),
         })  # fmt: skip
     name, about = VIEWS[pass_name]
