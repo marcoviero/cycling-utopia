@@ -40,7 +40,7 @@ STRENGTHS = {
     "quiet_riding": "quiet roads", "climbing": "climbs", "scenery": "scenery",
     "rideable_days": "good weather", "flow": "few stops",
 }  # fmt: skip
-STRONG, WEAK = 0.90, 0.80
+STRONG, WEAK = 0.90, 0.70
 LINES_PER_FILE, ROUTE_WORKERS = 50_000, 3
 
 
