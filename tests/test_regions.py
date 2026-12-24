@@ -3,7 +3,7 @@ import pandas as pd
 
 from cycling_utopia.regions import found_by_chance, group_neighbors, region_table
 from cycling_utopia.search import hex_centre
-from cycling_utopia.state_map import reason, weather_text
+from cycling_utopia.state_map import good_rides, reason, weather_text
 
 GOOD = {"quiet_riding": 1.0, "climbing": 0.95, "scenery": 0.85, "rideable_days": 0.9, "flow": 0.9}
 
@@ -48,3 +48,11 @@ def test_weather_words_name_the_worst_three_months():
         text
         == "about 200 good days a year, and only 21% of days are good from December to February"
     )
+
+
+def test_good_rides_are_counted_per_home_at_middle_traffic():
+    rides = pd.DataFrame({
+        "value": [0.9, 0.7, 0.69, 0.95], "traffic": ["middle", "middle", "middle", "low"],
+    })  # fmt: skip
+    assert good_rides(rides, 4) == 0.5
+    assert good_rides(rides.iloc[:0], 4) == 0

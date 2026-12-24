@@ -33,7 +33,7 @@ from cycling_utopia.regions import (
     to_plane,
 )
 from cycling_utopia.rides import RideFinder
-from cycling_utopia.score import RIDE_MIX, WEIGHTS
+from cycling_utopia.score import RIDE_MIX, WEIGHTS, WORTH_RIDING
 from cycling_utopia.search import CELL_WIDTH_M, GRAVEL, roads_near
 from cycling_utopia.state import state_weather
 
@@ -95,6 +95,20 @@ def typical_home(state: str, pass_name: str, q: int, r: int) -> int:
     scores = pd.read_parquet(PROCESSED / state / pass_name / f"scores-{q}_{r}.parquet")
     middle = scores[scores["traffic"] == "middle"]
     return int(middle.loc[(middle["total"] - middle["total"].median()).abs().idxmin(), "door"])
+
+
+def good_rides(rides: pd.DataFrame, homes: int) -> float:
+    """Different rides worth doing from an average home, short and long, at middle traffic."""
+    if homes == 0 or rides.empty:
+        return 0.0
+    return float(((rides["value"] >= WORTH_RIDING) & (rides["traffic"] == "middle")).sum() / homes)
+
+
+def cell_good_rides(state: str, pass_name: str, q: int, r: int) -> float:
+    folder = PROCESSED / state / pass_name
+    homes = pd.read_parquet(folder / f"scores-{q}_{r}.parquet", columns=["door"])["door"].nunique()
+    columns = ["value", "traffic"]
+    return good_rides(pd.read_parquet(folder / f"rides-{q}_{r}.parquet", columns=columns), homes)
 
 
 def split_lines(state: str) -> None:
@@ -188,6 +202,9 @@ def view_data(state: str, pass_name: str, number: dict, rings: np.ndarray) -> di
     routes = pd.read_parquet(PROCESSED / state / f"routes-{pass_name}.parquet")
     best = ranking(state, pass_name)
     best["weather"] = cell_weather(state, best)
+    best["good_rides"] = [
+        cell_good_rides(state, pass_name, q, r) for q, r in zip(best["q"], best["r"], strict=True)
+    ]
     best["i"] = [number[c] for c in zip(best["q"], best["r"], strict=True)]
     drawn: dict = {}
     for row in routes.sort_values("rank").itertuples():
@@ -199,6 +216,7 @@ def view_data(state: str, pass_name: str, number: dict, rings: np.ndarray) -> di
             cells[c.i] = {
                 "score": round(c.total, 3), "low": round(c.low, 3), "high": round(c.high, 3),
                 "parts": [round(getattr(c, k), 3) for k in PARTS], "region": place,
+                "goodRides": round(c.good_rides, 1),
                 "rides": [drawn.get((c.q, c.r, ride_m), []) for ride_m in sorted(RIDE_MIX)],
             }  # fmt: skip
         parts = group[PARTS].median()
@@ -207,7 +225,7 @@ def view_data(state: str, pass_name: str, number: dict, rings: np.ndarray) -> di
             "name": region_name(region.towns), "best": round(region.best, 3),
             "median": round(region.median, 3), "people": round(region.people),
             "low": round(group["low"].median(), 3), "high": round(group["high"].median(), 3),
-            "parts": parts.round(3).tolist(),
+            "parts": parts.round(3).tolist(), "goodRides": round(group["good_rides"].median(), 1),
             # Its best cell, so that a wooded town isn't described by its neighbors.
             "reason": reason(group.iloc[0][PARTS].to_dict(), group.iloc[0]["weather"]),
             "cells": group["i"].tolist(), "outline": shapely.geometry.mapping(shape),

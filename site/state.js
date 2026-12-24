@@ -133,7 +133,9 @@ const count = n => Math.round(n / 100) * 100;
 const COLUMNS = [["Region", g => g.name], ["Best cell", g => g.best], ["Typical cell", g => g.median],
   ["High traffic", g => g.high], ["Low traffic", g => g.low], ["Cells", g => g.cells.length, String],
   ["People", g => g.people, n => n < 100 ? "under 100" : count(n).toLocaleString("en-US")],
-  ...names.map((k, j) => [LABELS[k], g => g.parts[j]])]
+  ...names.map((k, j) => [LABELS[k], g => g.parts[j]]),
+  // Not a part of the score, so it stands last. Older data files don't have it.
+  ...(data.views[0].regions[0]?.goodRides === undefined ? [] : [["Good rides", g => g.goodRides, n => n.toFixed(1)]])]
   .map(([title, value, text]) => ({ title, value, text: text ?? (v => typeof v === "string" ? v : two(v)) }));
 let sorting = [{ column: 1, down: true }];
 
