@@ -413,3 +413,10 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - With the old factors, scoring again from saved rides gives the same scores for 75 Oregon cells tried.
   - **It hardly changes Oregon's order** on pavement: rank correlation 0.999 over the first-pass scores of the 164 cells with at least 5,000 people, and 0.993 over the 450 cells scored in full. Most homes there have few rides that reach 0.70, so nearly every place loses about the same. The cells picked for full scoring still cover the new first-pass top 215.
   - Oregon's pavement passes were run with the old factors, and are scored again from their saved rides before being ranked.
+- 2026-12-24: **Oregon results on pavement**, versions 10 and 11 together. 860 cells, 450 scored in full plus all 164 with at least 5,000 people, no errors. 41 cells are ranked where people live, 215 everywhere.
+  - **Where people live**, best cell of each region: The Dalles and Chenoweth 0.78, Bethany, Rockcreek and Cedar Mill 0.74, St. Helens 0.71, Medford, Phoenix, Talent and Ashland 0.70, Veneta 0.68.
+  - **Everywhere:** Brookings 0.86, Drain 0.84, Spray 0.83, Fossil 0.83, Heppner 0.82.
+  - **Grants Pass** ranks 19th, 35th and 52nd of 164, best 0.60, but 0.36 if traffic is at the high end. **Bend** ranks 22nd to 114th, best 0.60.
+  - Madras falls from 0.81 (version 9) to 0.63 and 14th. The surface estimate misses many paved country roads, so remote places may score too low.
+  - Small country roads with no surface tag are now 7% of a best ride's length where people live and 4% everywhere. All roads with no tag are still 45% and 47%, mostly bigger country roads, where the estimate tested well.
+  - **Income check passes:** 0.05 over all cells, 0.12 over those with at least 5,000 people.
