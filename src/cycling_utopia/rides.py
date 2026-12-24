@@ -283,7 +283,7 @@ def score_doors(rides: pd.DataFrame, doors, weights: dict = score.WEIGHTS) -> pd
             own = rides[(rides["door"] == door) & (rides["ride_m"] == ride_m)].sort_values("rank")
             if len(own):
                 row["total"] += share * score.rides_score(own["value"].tolist())
-                row["worth_riding"] += int((own["value"] >= score.WORTH_RIDING).sum())
+                row["worth_riding"] += int((own["value"].head(N_RIDES) >= score.WORTH_RIDING).sum())
                 for name in weights:
                     row[name] += share * own[name].iloc[0]
         rows.append(row)

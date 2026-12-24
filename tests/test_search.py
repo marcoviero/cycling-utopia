@@ -4,6 +4,7 @@ import pytest
 
 from cycling_utopia import search
 from cycling_utopia.network import Network
+from cycling_utopia.rides import score_doors
 from cycling_utopia.score import RIDE_MIX, VARIETY, WEIGHTS
 from cycling_utopia.search import CELL_WIDTH_M, hex_centre, hex_of, lived_in, possible_homes
 from cycling_utopia.state import part_of
@@ -84,3 +85,15 @@ def test_rescoring_a_cell_uses_its_saved_rides(tmp_path):
     assert list(new.columns) == list(homes.columns)
     assert new["total"].tolist() == pytest.approx([0.9 * VARIETY[1], 0])
     assert new["worth_riding"].tolist() == [4, 0]
+
+
+def test_only_the_first_three_rides_count():
+    parts = dict.fromkeys(WEIGHTS, 0.8)
+    rides = pd.DataFrame(
+        {"door": 5, "ride_m": ride_m, "rank": rank, "value": 1 - rank / 50, **parts}
+        for ride_m in RIDE_MIX
+        for rank in range(1, 8)
+    )
+    three = score_doors(rides[rides["rank"] <= 3], [5])
+    pd.testing.assert_frame_equal(score_doors(rides, [5]), three)
+    assert three["worth_riding"].item() == 6
