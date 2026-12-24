@@ -204,6 +204,7 @@ function choose(id, texts, change) {
   });
 }
 choose("views", VIEW_NAMES, k => ({ view: k }));
+$("old").hidden = data.views[0].regions[0]?.goodRides !== undefined;  // only older data lacks them
 if (HAS_GRAVEL) choose("surface", ["Pavement only", "Gravel is fine"], k => ({ gravel: !!k }));
 lists(); update();
 
