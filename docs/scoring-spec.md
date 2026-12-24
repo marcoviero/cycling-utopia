@@ -326,3 +326,4 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - gridMET's daily wind doesn't show Twentynine Palms as windy (3.3 m/s, median cell 3.7), and a wind limit would push Cloverdale from 12th to 278th. Wind isn't used.
   - **Woodside was described as having few trees.** The words came from the middle cell of its region, which includes San Carlos. They now describe the best cell. The measured tree cover on Kings Mountain, Old La Honda and Skyline is over 50%, which is full marks.
 - 2026-12-24: Oregon's roads and measurements started. Nothing there will be scored before the author's expectations are recorded.
+- 2026-12-24: the author's expectations for Oregon, before any scoring there: they don't know the state well, but Grants Pass and Bend "seemed nice". They are recorded in `docs/expected-oregon.csv` and reported with their rank and components. They aren't a pass or fail test.
