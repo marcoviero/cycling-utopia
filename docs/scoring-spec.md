@@ -470,3 +470,8 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
 - 2026-12-25: **a gap in the first pass, found by that check and closed.** One random cell scored 0.00 in the first pass and 0.76 in full. A home on a cut-off road scores 0, and with six homes a few of those can pull a good cell's median to 0.
   - **New rule, for every state:** if at least 2 of the 6 homes score 0 and the median of the others reaches the pass's cut, the cell is scored in full too. This only adds cells. The 30-home median still counts homes scoring 0, and decides.
   - It added 43 cells in Georgia, 12 in California and 26 in Oregon. One new cell enters each of three rankings, and one drops out: Greensboro in Georgia (286th everywhere), Columbia City (69th) and Lincoln Beach (97th, with gravel) in Oregon. No ranking of populated places changes.
+- 2026-12-25: **Washington where people live, on pavement.** 318 cells with at least 5,000 people, 302 scored in full (2 of them from the second-look rule), 80 ranked in 38 regions, no errors.
+  - **Best cell of each region:** Gig Harbor and Canterwood 0.70, Port Angeles 0.68, Sequim 0.66, Asotin and Clarkston 0.64, Oak Harbor 0.63, Bellingham 0.62, Monroe 0.62, Shelton 0.61, Centralia 0.60. The best cell around Seattle, Mercer Island and Kirkland has 0.57.
+  - Weather holds scores down: good weather is 0.24 to 0.55 in the 15 best cells. Canterwood falls to 0.41 at high traffic, below Port Angeles (0.58) and Sequim (0.55).
+  - The best rides around Port Angeles and Sequim follow the Olympic Discovery Trail, a long car-free path. 41% of the best rides' length has a traffic count and 52% a recorded surface.
+  - **Income check passes:** 0.04 over all cells, 0.01 over those with at least 5,000 people.
