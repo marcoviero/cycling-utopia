@@ -38,6 +38,7 @@ BLOCK_M = 100_000
 MARGIN_M = 3_000
 ORIGIN_CELL_M, ORIGINS_PER_CELL, REACH_M = 25_000, 100, 35_000
 MEXICO = {"california": ("06", 32.75)}  # census code, and a latitude just north of the border
+BORDER_STRIP_M = 50  # the census outline is a few metres off, and streets run along the fence
 MOST_WITHOUT_LAND = 0.001  # of a block's streets, before it counts as a failed download
 WORKERS = 6
 GLOBAL_POPULATION = (
@@ -204,7 +205,7 @@ def abroad(state: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     code, north = MEXICO[state]
     lat = Transformer.from_crs(PROJECTION[state], 4326, always_xy=True).transform(x, y)[1]
     tracts = gpd.read_file(RAW / "census" / f"tracts{code}.zip").to_crs(PROJECTION[state])
-    outline = shapely.union_all(tracts.geometry.to_numpy())
+    outline = shapely.union_all(tracts.geometry.to_numpy()).buffer(-BORDER_STRIP_M)
     shapely.prepare(outline)
     result = np.asarray(lat) < north
     result[result] = ~shapely.contains_xy(outline, np.asarray(x)[result], np.asarray(y)[result])

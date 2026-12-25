@@ -44,6 +44,7 @@ def test_places_across_the_border_are_abroad():
     places = {  # longitude, latitude, in Mexico
         "Tecate, Mexico": (-116.63, 32.565, True), "Tecate, California": (-116.62, 32.59, False),
         "Mexicali": (-115.47, 32.64, True), "Calexico": (-115.50, 32.68, False),
+        "Avenida Colón, Mexicali": (-115.4546, 32.6679, True),
         "Los Angeles": (-118.24, 34.05, False),
     }  # fmt: skip
     lon, lat, expected = (np.array(v) for v in zip(*places.values(), strict=True))
