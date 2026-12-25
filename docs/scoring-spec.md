@@ -450,7 +450,7 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - Written before scoring: typical speed limits come from California's mapped roads, and may be wrong elsewhere. There is no list of expected places for either state, so only Atlanta, which the author rated, can be checked.
 - 2026-12-24: **California everywhere, on pavement.** 450 cells scored in full, 300 ranked in 102 regions, no errors. Best: Monte Sereno and Scotts Valley 0.99, Woodside and Portola Valley 0.99, Stinson Beach 0.99, Bodfish 0.98, Solvang and Los Olivos 0.97.
   - **Check 2 passes:** of the 15 best of 150 random cells, 14 have a first-pass rank within 450. The other is 482nd and would have been ranked with 0.85.
-  - Check 4: 4 of the 8 places expected to be high have one of the best 300 cells within 10 km. San Diego, San Luis Obispo, Malibu and Bodega Bay have none (Palo Alto, Mountain View and Redwood City count as one place). None of those expected to be low has one.
+  - Check 4: 5 of the 9 places expected to be high have one of the best 300 cells within 10 km. San Diego, San Luis Obispo, Malibu and Bodega Bay have none (Palo Alto, Mountain View and Redwood City count as one place). None of those expected to be low has one.
   - May Canyon Road still counts as paved here.
 - 2026-12-24: **Georgia built.** 1.94 million streets, 10.97 million people, 3,136 cells, 534 of them with at least 5,000 people. No missing values. Atlanta scores 0.54 statewide against 0.53 on its own.
   - Surfaces: 90% of the small country road length called paved is, and 83% of what is paved is found. Untagged roads with an official surface: 13% estimated, 13% official, though that is only 160 km. There are no BLM roads.
