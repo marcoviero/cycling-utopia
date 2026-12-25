@@ -478,3 +478,7 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
 - 2026-12-25: **Washington everywhere, on pavement.** 457 cells scored in full (7 from the second-look rule), 300 ranked in 91 regions, no errors. Best: Lyle 0.83, Klickitat 0.82, Port Angeles 0.82, Kalama 0.80, Coupeville 0.79, Starbuck 0.79, Freeland 0.79.
   - 55% of the best rides' length has a traffic count and 47% a recorded surface. Around Port Angeles the best cells fall from about 0.80 to 0.56 at high traffic. Lyle and Klickitat don't fall.
   - **Check 2 passes:** the 15 best of 150 random cells were all scored in full. One had a first-pass rank of 875th and was only included because of the second-look rule.
+- 2026-12-25: **the rough-pavement rule applied to California where people live.** 474 km of road no longer count as paved. Every cell with such a road within reach of its saved rides was scored again: 2,386 in the first pass and 233 of the 300 scored in full. The old files are kept.
+  - **San Fernando is gone.** Its two ranked cells (36th and 89th) now score 0.31 and 0.33 in the first pass, 668th and 635th of 1,242, and no longer reach full scoring.
+  - Little else moves: 11 of the 300 cells by more than 0.02, and the 12 best stay the same. Rohnert Park (0.58 to 0.50) and Santa Rosa lose the most, mainly through Sonoma Mountain Road, mapped as paved with `smoothness=bad`.
+  - "Everywhere" is still being scored again, so the page shows its old results.
