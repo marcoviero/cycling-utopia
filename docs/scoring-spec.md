@@ -464,3 +464,9 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - Central Atlanta's fully scored cells get 0.55 to 0.67. By first-pass score, the cells within 9 km of its center rank 60th to 185th of 534.
   - The surface is estimated for about half of the best rides' length. In Cairo and Trion it is estimated for the whole best short ride.
   - **Income check passes:** -0.15 over all cells, -0.30 over those with at least 5,000 people (limit 0.5). The link is stronger than in the other states: quiet roads are in poorer places.
+- 2026-12-25: **Georgia everywhere, on pavement.** 450 cells scored in full, 300 ranked in 99 regions, no errors. Best: Shiloh, Pine Mountain and Hamilton 0.91, Dahlonega and Blairsville 0.90, Sparta 0.89, Manchester and Warm Springs 0.88, Lumpkin 0.88.
+  - 66% of the best rides' length has a traffic count and 65% a recorded surface.
+  - **Check 2 passes:** the 15 best of 150 random cells all have a first-pass rank within 450.
+- 2026-12-25: **a gap in the first pass, found by that check and closed.** One random cell scored 0.00 in the first pass and 0.76 in full. A home on a cut-off road scores 0, and with six homes a few of those can pull a good cell's median to 0.
+  - **New rule, for every state:** if at least 2 of the 6 homes score 0 and the median of the others reaches the pass's cut, the cell is scored in full too. This only adds cells. The 30-home median still counts homes scoring 0, and decides.
+  - It added 43 cells in Georgia, 12 in California and 26 in Oregon. One new cell enters each of three rankings, and one drops out: Greensboro in Georgia (286th everywhere), Columbia City (69th) and Lincoln Beach (97th, with gravel) in Oregon. No ranking of populated places changes.

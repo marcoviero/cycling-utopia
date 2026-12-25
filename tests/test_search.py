@@ -63,6 +63,8 @@ def test_gravel_passes_choose_cells_from_their_own_first_pass(monkeypatch, tmp_p
 
     monkeypatch.setattr(search, "INTERIM", tmp_path)
     monkeypatch.setattr(search, "summary", summary)
+    homes = pd.DataFrame({"q": [0, 1], "r": 0, "total": [0.2, 0.8]})
+    monkeypatch.setattr(search, "home_scores", lambda state, name: homes)
     for name in ("second", "second-gravel", "lived-in-gravel"):
         assert len(search.choose_cells("x", name)) == 2
     assert asked == ["first", "first-gravel", "first-gravel"]
@@ -97,3 +99,16 @@ def test_only_the_first_three_rides_count():
     three = score_doors(rides[rides["rank"] <= 3], [5])
     pd.testing.assert_frame_equal(score_doors(rides, [5]), three)
     assert three["worth_riding"].item() == 6
+
+
+def test_a_cell_with_several_stuck_homes_gets_a_second_look():
+    def cell(q, scores):
+        return pd.DataFrame({"q": q, "r": 0, "total": scores})
+
+    homes = pd.concat([
+        cell(1, [0, 0, 0, 0, 0.9, 0.8]),  # the others reach the cut
+        cell(2, [0, 0, 0, 0, 0.5, 0.4]),  # they don't
+        cell(3, [0, 0.8, 0.8, 0.8, 0.8, 0.8]),  # one stuck home barely moves the median
+        cell(4, [0, 0, 0, 0, 0, 0]),  # no rides at all
+    ])  # fmt: skip
+    assert search.unlucky(homes, 0.7)["q"].tolist() == [1]

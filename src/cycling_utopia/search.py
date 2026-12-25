@@ -41,6 +41,7 @@ CELL_WIDTH_M = 5_000  # flat side to flat side
 MIN_JUNCTIONS = 10
 FIRST_DOORS, FULL_DOORS = 6, 30
 SECOND_PASS_CELLS, CHECK_CELLS = 450, 150
+UNLUCKY_HOMES = 2  # of the first pass's six, with no ride at all
 LIVED_IN_PEOPLE, LIVED_IN_CELLS = 5_000, 300
 TILE_M = 50_000
 WORKERS = 8
@@ -212,10 +213,15 @@ def rescore(state: str, passes: list[str]) -> None:
     print(f"{len(files)} cells scored again")
 
 
+def home_scores(state: str, pass_name: str) -> pd.DataFrame:
+    """One row per home and traffic level."""
+    files = sorted((PROCESSED / state / pass_name).glob("scores-*.parquet"))
+    return pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+
+
 def summary(state: str, pass_name: str) -> pd.DataFrame:
     """Median score and components per cell and traffic level."""
-    files = sorted((PROCESSED / state / pass_name).glob("scores-*.parquet"))
-    table = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    table = home_scores(state, pass_name)
     return table.drop(columns="door").groupby(["q", "r", "traffic"]).median().reset_index()
 
 
@@ -227,12 +233,30 @@ def choose_cells(state: str, pass_name: str) -> pd.DataFrame:
         return cells.sample(CHECK_CELLS, random_state=1)
     if step == "first":
         return cells
-    first = summary(state, pass_name.replace(step, "first"))[["q", "r", "total"]]
+    first_name = pass_name.replace(step, "first")
+    cells = cells.merge(summary(state, first_name)[["q", "r", "total"]])
     if step == "second":
-        return cells.merge(first.nlargest(SECOND_PASS_CELLS, "total")[["q", "r"]])
-    if step == "lived-in":
-        return lived_in(cells.merge(first)).drop(columns="total")
-    raise ValueError(f"unknown pass: {pass_name}")
+        chosen = cells.nlargest(SECOND_PASS_CELLS, "total")
+    elif step == "lived-in":
+        cells = cells[cells["people"] >= LIVED_IN_PEOPLE]
+        chosen = lived_in(cells)
+    else:
+        raise ValueError(f"unknown pass: {pass_name}")
+    homes = home_scores(state, first_name).merge(cells[["q", "r"]])
+    extra = unlucky(homes, chosen["total"].min()).merge(cells, on=["q", "r"])
+    return pd.concat([chosen, extra]).drop_duplicates(["q", "r"]).drop(columns="total")
+
+
+def unlucky(homes: pd.DataFrame, cut: float) -> pd.DataFrame:
+    """Cells where several homes had no ride at all, but the others reach the cut.
+
+    With six homes, three on cut-off roads can hide a good cell. Thirty homes will tell.
+    """
+    stuck = homes["total"] == 0
+    many = homes.assign(stuck=stuck).groupby(["q", "r"])["stuck"].sum() >= UNLUCKY_HOMES
+    others = homes[~stuck].groupby(["q", "r"])["total"].median() >= cut
+    both = many & others.reindex(many.index, fill_value=False)
+    return both[both].reset_index()[["q", "r"]]
 
 
 def lived_in(cells: pd.DataFrame) -> pd.DataFrame:
