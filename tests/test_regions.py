@@ -1,9 +1,11 @@
+from types import SimpleNamespace
+
 import numpy as np
 import pandas as pd
 
 from cycling_utopia.regions import found_by_chance, group_neighbors, region_table
 from cycling_utopia.search import hex_centre
-from cycling_utopia.state_map import good_rides, reason, weather_text
+from cycling_utopia.state_map import good_rides, reason, weather_text, worth_showing
 
 GOOD = {"quiet_riding": 1.0, "climbing": 0.95, "scenery": 0.85, "rideable_days": 0.9, "flow": 0.9}
 
@@ -57,3 +59,10 @@ def test_good_rides_are_counted_per_home_at_middle_traffic():
     })  # fmt: skip
     assert good_rides(rides, 4) == 0.5
     assert good_rides(rides.iloc[:0], 4) == 0
+
+
+def test_more_than_three_rides_are_shown_only_when_worth_doing():
+    rides = [SimpleNamespace(value=v) for v in (0.9, 0.4, 0.3, 0.2, 0.1)]
+    assert worth_showing(rides) == rides[:3]
+    rides = [SimpleNamespace(value=v) for v in (0.9, 0.9, 0.8, 0.75, 0.7, 0.69)]
+    assert worth_showing(rides) == rides[:5]

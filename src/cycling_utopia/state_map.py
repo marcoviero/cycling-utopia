@@ -34,7 +34,7 @@ from cycling_utopia.regions import (
 )
 from cycling_utopia.rides import N_RIDES, RideFinder
 from cycling_utopia.score import RIDE_MIX, WEIGHTS, WORTH_RIDING
-from cycling_utopia.search import CELL_WIDTH_M, GRAVEL, roads_near
+from cycling_utopia.search import CELL_WIDTH_M, GRAVEL, MORE_RIDES, SAVED_RIDES, roads_near
 from cycling_utopia.state import state_weather
 
 PARTS = list(WEIGHTS)
@@ -142,6 +142,11 @@ class Lines:
         return shapely.from_wkb(self.files[number].iloc[place])
 
 
+def worth_showing(rides: list) -> list:
+    """The first few rides, and any after them that are worth doing. Best first."""
+    return rides[:N_RIDES] + [ride for ride in rides[N_RIDES:] if ride.value >= WORTH_RIDING]
+
+
 def cell_routes(state: str, pass_name: str, q: int, r: int, x: float, y: float) -> pd.DataFrame:
     """The best rides of each length from a cell's typical home, with their lines."""
     network = roads_near(state, x, y, pass_name.endswith(GRAVEL))
@@ -152,7 +157,8 @@ def cell_routes(state: str, pass_name: str, q: int, r: int, x: float, y: float) 
     rows = []
     for ride_m in RIDE_MIX:
         finder.prepare(np.array([door]), ride_m)
-        for rank, ride in enumerate(finder.best_rides(door, ride_m), start=1):
+        found = finder.best_rides(door, ride_m, SAVED_RIDES.get(state, MORE_RIDES))
+        for rank, ride in enumerate(worth_showing(found), start=1):
             line = shapely.to_wkb(ride_line(ride, network, finder, lines))
             used = network.streets.iloc[finder.riding.arcs.street[ride.arcs]]
             surface = {

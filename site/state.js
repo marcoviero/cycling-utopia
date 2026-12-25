@@ -69,7 +69,7 @@ function showCell(i) {
 const surface = r => (r.gravel ? `, about ${r.gravel} km of gravel` : "") +
   (r.guessed >= 20 ? `, surface estimated for ${r.guessed}%` : "");
 
-// Up to three rides of each length. The chosen ones are on the map.
+// Up to seven rides of each length. The chosen ones are on the map.
 function rides(cell, town) {
   return cell.rides.map((list, k) => {
     const what = k ? "long" : "short", i = make("i", { className: k ? "dash" : "" });
