@@ -434,3 +434,4 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - No populated cell scores lower than on pavement. The median gain is 0.05. La Grande gains most, from 0.43 to 0.77.
   - Bend's best cell goes from 0.60 to 0.75 (16th) and Grants Pass's from 0.60 to 0.67 (36th).
   - Gravel costs no extra effort in these rules, so many best rides are mostly gravel. From Ashland's best cell, the best short ride has 28 km of it in 32.
+- 2026-12-24: California's data was rebuilt with the holes filled and Mexico left out. 3,652 cells have enough homes on paved roads, 1,242 of them with at least 5,000 people. Statewide check under version 11: Woodside 0.67, Pasadena 0.43, San Fernando Valley 0.31, in the expected order. They were 0.72, 0.49 and 0.35 before variety counted for more. Scoring started, with up to 7 rides saved.
