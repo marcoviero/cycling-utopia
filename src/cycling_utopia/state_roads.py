@@ -20,7 +20,7 @@ from cycling_utopia.areas import INTERIM, RAW
 from cycling_utopia.network import Network
 from cycling_utopia.osm import KEPT_TAGS, PATHS, ROADS, interpret
 
-PROJECTION = {"california": 3310, "oregon": 2991}
+PROJECTION = {"california": 3310, "oregon": 2991, "georgia": 26967, "washington": 32149}
 NEAR_JUNCTION_M = 60  # signals tagged this close to a junction belong to it
 
 

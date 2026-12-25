@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from cycling_utopia.surface import lowest_cut, nearby
+from cycling_utopia.surface import lowest_cut, nearby, wear
 
 
 def test_the_cut_is_the_lowest_that_keeps_enough_paved():
@@ -18,3 +18,12 @@ def test_a_road_is_not_its_own_neighbor():
     paved = np.r_[True, True, np.zeros(38, bool)]
     share, far = nearby(at, way, np.ones(40, bool), paved, np.array([0]))
     assert share[0] == 0 and far[0] == 2
+
+
+def test_broken_pavement_counts_as_gravel_and_ruined_roads_as_neither():
+    smoothness = ["good", None, "bad", "very_bad", "bad", "horrible"]
+    paved = np.array([True, True, True, True, False, False])
+    gravel = np.array([False, False, False, False, True, True])
+    paved, gravel = wear(paved, gravel, smoothness)
+    assert paved.tolist() == [True, True, False, False, False, False]
+    assert gravel.tolist() == [False, False, True, False, True, False]

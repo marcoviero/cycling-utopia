@@ -24,7 +24,7 @@ RANKINGS = {  # pass: fewest people in a cell
 }  # fmt: skip
 SHOWN_CELLS, SHOWN_SHARE = 300, 1 / 4  # the best cells that are ranked, whichever is fewer
 NEAR_M = 10_000
-STATE_CODE = {"california": "06", "oregon": "41"}
+STATE_CODE = {"california": "06", "oregon": "41", "georgia": "13", "washington": "53"}
 CENSUS = ROOT / "data/raw/census"
 CENSUS_DESIGNATED = 2.0  # how much further away an unincorporated place counts as being
 
@@ -37,7 +37,8 @@ def nearest_town(state: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     """The town each point is nearest to, preferring real towns to census-designated ones."""
     towns = pd.read_csv(CENSUS / f"places{STATE_CODE[state]}.txt", sep="\t")
     towns.columns = towns.columns.str.strip()
-    names = towns["NAME"].str.replace(r" (city|town|CDP)$", "", regex=True).to_numpy()
+    kind = r" (city|town|CDP|County|(County )?(unified|consolidated) government)( \(balance\))?$"
+    names = towns["NAME"].str.replace(kind, "", regex=True).to_numpy()
     tx, ty = to_plane(state).transform(towns["INTPTLONG"], towns["INTPTLAT"])
     far = np.where(towns["NAME"].str.endswith("CDP"), CENSUS_DESIGNATED, 1.0)
     distance = np.hypot(np.subtract.outer(x, tx), np.subtract.outer(y, ty)) * far
@@ -126,9 +127,12 @@ def income_check(state: str) -> dict:
 
 def expected_places(state: str, cells: pd.DataFrame, best: pd.DataFrame) -> pd.DataFrame:
     """The author's list against a ranking. `cells` holds every cell that could have been in it."""
+    path = ROOT / f"docs/expected-{state}.csv"
+    if not path.exists():  # no list for this state
+        return pd.DataFrame()
     cells = cells.assign(rank=cells["total"].rank(ascending=False))
     top = set(zip(best["q"], best["r"], strict=True))
-    listed = pd.read_csv(ROOT / f"docs/expected-{state}.csv")
+    listed = pd.read_csv(path)
     x, y = to_plane(state).transform(listed["lon"], listed["lat"])
     rows = []
     for place, px, py in zip(listed.itertuples(), x, y, strict=True):

@@ -37,7 +37,8 @@ from cycling_utopia.traffic import CAR_TRIPS_PER_PERSON, FLOW_RANGE, _load_trips
 BLOCK_M = 100_000
 MARGIN_M = 3_000
 ORIGIN_CELL_M, ORIGINS_PER_CELL, REACH_M = 25_000, 100, 35_000
-MEXICO = {"california": ("06", 32.75)}  # census code, and a latitude just north of the border
+# Census code, and the latitudes between which some of the extract may be in another country.
+BORDER = {"california": ("06", -90, 32.75), "washington": ("53", 48.97, 90)}
 BORDER_STRIP_M = 50  # the census outline is a few metres off, and streets run along the fence
 MOST_WITHOUT_LAND = 0.001  # of a block's streets, before it counts as a failed download
 WORKERS = 6
@@ -199,15 +200,15 @@ def measure_blocks(state: str, network: Network) -> None:
 
 
 def abroad(state: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """Which points are in Mexico. The road extract runs a little past the border."""
-    if state not in MEXICO:
+    """Which points are in Mexico or Canada. Road extracts run a little past the border."""
+    if state not in BORDER:
         return np.zeros(len(x), bool)
-    code, north = MEXICO[state]
+    code, south, north = BORDER[state]
     lat = Transformer.from_crs(PROJECTION[state], 4326, always_xy=True).transform(x, y)[1]
     tracts = gpd.read_file(RAW / "census" / f"tracts{code}.zip").to_crs(PROJECTION[state])
     outline = shapely.union_all(tracts.geometry.to_numpy()).buffer(-BORDER_STRIP_M)
     shapely.prepare(outline)
-    result = np.asarray(lat) < north
+    result = (np.asarray(lat) > south) & (np.asarray(lat) < north)
     result[result] = ~shapely.contains_xy(outline, np.asarray(x)[result], np.asarray(y)[result])
     return result
 

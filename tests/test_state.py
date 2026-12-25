@@ -50,3 +50,15 @@ def test_places_across_the_border_are_abroad():
     lon, lat, expected = (np.array(v) for v in zip(*places.values(), strict=True))
     x, y = Transformer.from_crs(4326, 3310, always_xy=True).transform(lon, lat)
     assert state.abroad("california", x, y).tolist() == expected.tolist()
+
+
+@pytest.mark.skipif(not (state.RAW / "census/tracts53.zip").exists(), reason="needs census tracts")
+def test_places_across_the_canadian_border_are_abroad():
+    places = {  # longitude, latitude, in Canada
+        "White Rock": (-122.80, 49.02, True), "Abbotsford": (-122.33, 49.05, True),
+        "Blaine": (-122.747, 48.993, False), "Point Roberts": (-123.06, 48.985, False),
+        "Seattle": (-122.33, 47.61, False),
+    }  # fmt: skip
+    lon, lat, expected = (np.array(v) for v in zip(*places.values(), strict=True))
+    x, y = Transformer.from_crs(4326, 32149, always_xy=True).transform(lon, lat)
+    assert state.abroad("washington", x, y).tolist() == expected.tolist()

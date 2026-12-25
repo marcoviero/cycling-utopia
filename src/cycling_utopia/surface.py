@@ -26,6 +26,9 @@ AGENCY = {
         "paved": ("SOLID SURFACE",), "gravel": ("AGGREGATE",), "dirt": ("NATURAL",),
     },
 }  # fmt: skip
+# Pavement this broken is no better than gravel, or can't be ridden at all.
+BROKEN = {"bad"}
+RUINED = {"very_bad", "horrible", "very_horrible", "impassable"}
 ALONG_M, ALONG_SHARE = 20, 0.8  # how close, and for how much of its length, a road runs along one
 BLOCK_M, FOLDS = 10_000, 5
 NEIGHBORS = 8
@@ -141,12 +144,19 @@ def load(state: str) -> dict:
     official = np.array([a is not None for a in agency])
     return {
         "streets": s, "tagged": tagged, "agency": agency, "official": official,
-        "known": tagged | official, "paved": np.where(tagged, ~unpaved, agency == "paved"),
+        "smoothness": tags["smoothness"].to_numpy(object), "known": tagged | official, "paved": np.where(tagged, ~unpaved, agency == "paved"),
         "gravel": np.where(tagged, pd.Series(surface).isin(GRAVEL), agency == "gravel"),
         "about": described(s, nodes, tags), "at": s[["mx", "my"]].to_numpy(),
         # Paths are judged by their tags alone, as before.
         "road": (s["highway"] != "cycleway").to_numpy(),
     }  # fmt: skip
+
+
+def wear(paved: np.ndarray, gravel: np.ndarray, smoothness) -> tuple[np.ndarray, np.ndarray]:
+    """Paved and gravel again, after counting how rough each road is said to be."""
+    smoothness = pd.Series(smoothness)
+    broken, ruined = (smoothness.isin(kinds).to_numpy() for kinds in (BROKEN, RUINED))
+    return paved & ~broken & ~ruined, (gravel | (paved & broken)) & ~ruined
 
 
 def with_neighbors(d: dict, known: np.ndarray, rows: np.ndarray) -> pd.DataFrame:
@@ -247,6 +257,7 @@ def main(state: str) -> None:
     likely = fit(d, known, guess) >= cut[group[guess]]
     paved[guess], gravel[guess] = likely, ~likely
     gravel &= ~paved
+    paved, gravel = wear(paved, gravel, d["smoothness"])
     source = np.select([d["tagged"], d["official"]], ["tag", "agency"], "estimate")
     table = pd.DataFrame({"paved": paved, "gravel": gravel, "source": source})
     table.to_parquet(INTERIM / state / "surface.parquet")

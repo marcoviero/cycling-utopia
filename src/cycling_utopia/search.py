@@ -49,6 +49,7 @@ MORE_RIDES = 7  # the score uses three; the rest are to see whether counting mor
 KNOWN = {
     "california": {"woodside": 0.87, "pasadena": 0.60, "san-fernando-valley": 0.34},
     "oregon": {"portland": 0.49},
+    "georgia": {"atlanta": 0.53},
 }
 KNOWN_CORE_M = 4_000
 GRAVEL = "-gravel"  # ends the name of a pass that may use gravel roads

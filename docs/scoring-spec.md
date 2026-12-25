@@ -245,6 +245,8 @@ Where a road's surface comes from, first match wins:
 - **Gravel is fine** adds gravel, compacted and plain "unpaved" roads, and every road that is only estimated to be unpaved. Roads known to be dirt, sand, grass, mud or rock stay out, and so do tracks and paths with no surface tag. Gravel costs no extra effort.
 - The same homes are used for both, those connected by paved roads, so that the switch compares the same places.
 
+**Rough pavement** (added 2026-12-24, after a rough track tagged as paved put San Fernando 36th in California): a paved road with `smoothness=bad` counts as gravel. Any road tagged `very_bad` or worse counts as neither. This is applied last, so it doesn't change the estimate for other roads.
+
 Checks, on roads the estimate hasn't seen, held out in whole 10 km squares because neighboring roads are alike:
 
 1. At the cut, at least 90% of the small country road length called paved is paved, and at least 60% of what is paved gets called paved. If the second fails, too many good roads are lost, and that has to be shown.
@@ -443,3 +445,6 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - **Income check passes:** 0.00 over all cells, 0.09 over those with at least 5,000 people.
   - **Known mistake: San Fernando (36th, 0.79) rests on May Canyon Road**, a rough track tagged both `surface=paved` and `smoothness=bad`. The rules ignore `smoothness` when a surface is tagged. About 396 of 449,000 km of usable paved road in California are tagged this way, and 39 km in Oregon. 7 of the 300 ranked cells have more than 5 km of it within 10 km.
   - The page now shows up to seven routes per length for California: the best three, and others only if they reach 0.70.
+- 2026-12-24: **Georgia, then Washington, are next**, as the author chose. Same rules, with up to 7 rides saved and the rough-pavement rule from the start. California and Oregon get that rule after them, because California is still being scored.
+  - Projections: Georgia West (EPSG:26967) and Washington South (EPSG:32149), both stretched by at most about 0.1% inside the state. Canadian roads and people in Washington's extract are left out, as Mexico's are in California.
+  - Written before scoring: typical speed limits come from California's mapped roads, and may be wrong elsewhere. There is no list of expected places for either state, so only Atlanta, which the author rated, can be checked.

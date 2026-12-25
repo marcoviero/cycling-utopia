@@ -62,7 +62,7 @@ def download(state: str, source: str) -> None:
         "where": "1=1", "geometry": state_box(state), "geometryType": "esriGeometryEnvelope",
         "inSR": 4326, "spatialRel": "esriSpatialRelIntersects",
     }  # fmt: skip
-    ids = sorted(ask(url, **near, returnIdsOnly="true")["objectIds"])
+    ids = sorted(ask(url, **near, returnIdsOnly="true")["objectIds"] or [])  # none in some states
     batches = [ids[i : i + BATCH] for i in range(0, len(ids), BATCH)]
 
     def fetch(batch):
