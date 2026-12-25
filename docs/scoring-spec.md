@@ -482,3 +482,6 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - **San Fernando is gone.** Its two ranked cells (36th and 89th) now score 0.31 and 0.33 in the first pass, 668th and 635th of 1,242, and no longer reach full scoring.
   - Little else moves: 11 of the 300 cells by more than 0.02, and the 12 best stay the same. Rohnert Park (0.58 to 0.50) and Santa Rosa lose the most, mainly through Sonoma Mountain Road, mapped as paved with `smoothness=bad`.
   - "Everywhere" is still being scored again, so the page shows its old results.
+- 2026-12-25: **the rough-pavement rule applied to California everywhere.** 300 ranked in 100 regions, no errors, and the 12 best cells stay the same. 7 cells move by more than 0.02, most of them near Sonoma Mountain Road: Rohnert Park (0.92 to 0.83), Glen Ellen (0.94 to 0.87) and Kenwood (0.85 to 0.77), and Lone Pine (0.85 to 0.79). San Fernando isn't scored in full any more. California's pages now all use the rule.
+  - **Check 2 still passes:** 14 of the 15 best of 150 random cells have a first-pass rank within 450.
+  - Check 4 changes: 5 of the 9 places expected to be high have one of the best 300 cells within 10 km, as before, and none of those expected to be low has one.
