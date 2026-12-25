@@ -429,3 +429,8 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - Roads and people just across the Mexican border had been counted: 647 km of roads, and about 433,000 people. They no longer are.
   - Corrected above: the surface estimate never used roads with the same name, although the rules said so.
   - Left as they are: 26 California roads the BLM calls "paved" aren't recognized, and its "natural improved" roads count as dirt. The traffic estimate may also halve one-way roads twice (930 km of uncounted roads in California); the evidence is mixed.
+- 2026-12-24: **Oregon with gravel allowed.** Same cells, no errors, 41 ranked where people live and 215 everywhere.
+  - **Where people live**, best cell of each region: Ashland, Phoenix and Talent 0.86, Madras 0.84, The Dalles and Chenoweth 0.83, Bethany, Rockcreek, Cedar Mill and Portland 0.82, McMinnville 0.81.
+  - No populated cell scores lower than on pavement. The median gain is 0.05. La Grande gains most, from 0.43 to 0.77.
+  - Bend's best cell goes from 0.60 to 0.75 (16th) and Grants Pass's from 0.60 to 0.67 (36th).
+  - Gravel costs no extra effort in these rules, so many best rides are mostly gravel. From Ashland's best cell, the best short ride has 28 km of it in 32.
