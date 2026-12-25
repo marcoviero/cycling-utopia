@@ -458,3 +458,9 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
 - 2026-12-24: **Washington built.** 1.46 million streets, 7.82 million people, 1,347 cells, 318 of them with at least 5,000 people. No missing values. No place there was scored before, so nothing can be compared.
   - The first land cover image around Vancouver had a hole (942 streets). The build stopped on it, as intended. A second copy has none, and is otherwise identical.
   - Surfaces: 90% of the small country road length called paved is, and 60% of what is paved is found, right at the limit set beforehand. **Untagged roads with an official surface fail the check:** 14% estimated, 27% official (more than 10 points apart). As in California, that may leave out paved country roads, so remote places may score too low. The BLM file has no roads there.
+- 2026-12-25: **Georgia where people live, on pavement.** 534 cells with at least 5,000 people, the best 300 scored in full, 134 ranked in 55 regions, no errors.
+  - **Best cell of each region:** Thomaston 0.86, Gray and Macon 0.85, Aldora 0.83, Cairo 0.82, Griffin 0.81, Trion and Summerville 0.81, Hampton 0.80, Dalton 0.80, Chickamauga 0.80, Rome 0.79, Dahlonega 0.79.
+  - Thomaston keeps 0.85 at high traffic, and 92% of its best short ride is on roads with a traffic count. Gray falls to 0.75, Hampton to 0.51 and Dalton to 0.55. Over all best rides, 38% of the length has a count.
+  - Central Atlanta's fully scored cells get 0.55 to 0.67. By first-pass score, the cells within 9 km of its center rank 60th to 185th of 534.
+  - The surface is estimated for about half of the best rides' length. In Cairo and Trion it is estimated for the whole best short ride.
+  - **Income check passes:** -0.15 over all cells, -0.30 over those with at least 5,000 people (limit 0.5). The link is stronger than in the other states: quiet roads are in poorer places.
