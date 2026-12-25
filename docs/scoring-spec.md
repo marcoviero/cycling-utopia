@@ -475,3 +475,6 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - Weather holds scores down: good weather is 0.24 to 0.55 in the 15 best cells. Canterwood falls to 0.41 at high traffic, below Port Angeles (0.58) and Sequim (0.55).
   - The best rides around Port Angeles and Sequim follow the Olympic Discovery Trail, a long car-free path. 41% of the best rides' length has a traffic count and 52% a recorded surface.
   - **Income check passes:** 0.04 over all cells, 0.01 over those with at least 5,000 people.
+- 2026-12-25: **Washington everywhere, on pavement.** 457 cells scored in full (7 from the second-look rule), 300 ranked in 91 regions, no errors. Best: Lyle 0.83, Klickitat 0.82, Port Angeles 0.82, Kalama 0.80, Coupeville 0.79, Starbuck 0.79, Freeland 0.79.
+  - 55% of the best rides' length has a traffic count and 47% a recorded surface. Around Port Angeles the best cells fall from about 0.80 to 0.56 at high traffic. Lyle and Klickitat don't fall.
+  - **Check 2 passes:** the 15 best of 150 random cells were all scored in full. One had a first-pass rank of 875th and was only included because of the second-look rule.
