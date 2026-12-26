@@ -44,17 +44,28 @@
   <p class="note">The surface of many country roads isn't on record. The model then estimates it from the kind of road and what surrounds it, so some paved roads are missed and a few "paved" ones may be gravel.
   Car speeds and most traffic numbers are estimates too, and the model knows nothing about house prices, shops or the cost of living somewhere remote.
   It was shaped on one rider's view of a few places, and it fails its own test of spotting quiet connector roads better than road type does.
-  Roads stop at the state line, so places near a border may score too low.</p>
+  <span id="border">Roads stop at the state line, so places near a border may score too low.</span></p>
   <p class="note">Roads © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, and the scored data is
-  available under the <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>. Also USGS 3DEP, NLCD, gridMET, FHWA HPMS, US Census Bureau and GHSL (European Commission, JRC).</p>
+  available under the <a href="https://opendatacommons.org/licenses/odbl/">ODbL</a>. <span id="sources">Also USGS 3DEP, NLCD, gridMET, FHWA HPMS, US Census Bureau and GHSL (European Commission, JRC).</span></p>
 </section>
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
 <script>
   // state.html?state=oregon. Only known names, since this becomes a file name.
-  const STATES = { california: "California", georgia: "Georgia", oregon: "Oregon", washington: "Washington" };
+  const STATES = { california: "California", georgia: "Georgia", oregon: "Oregon", washington: "Washington",
+    "haute-garonne": "Haute-Garonne" };
   const asked = new URLSearchParams(location.search).get("state");
   const STATE = Object.hasOwn(STATES, asked) ? asked : "california";
   document.write(`<script src="state-data-${STATE}.js"><\/script>`);
+</script>
+<script>
+  if (STATE === "haute-garonne") {
+    document.getElementById("border").textContent = "Rides may cross into neighboring departments and Spain, but homes are only in Haute-Garonne. "
+      + "This is a first trial in France. Its scores shouldn't be compared with American ones yet: the maps used here miss more hedges and garden trees, "
+      + "and traffic estimates came out about a quarter too low in the two other departments where they were tested.";
+    document.getElementById("sources").textContent = "Also IGN (RGE ALTI and CORINE Land Cover), CNIG and SCNE Spain (CC BY 4.0 scne.es), "
+      + "Copernicus Land Monitoring Service (tree cover and imperviousness), E-OBS from the Copernicus Climate Data Store and ECA&D (CC BY 4.0), "
+      + "the Haute-Garonne department's traffic counts (Licence Ouverte), geo.api.gouv.fr and GHSL (European Commission, JRC). All were adapted.";
+  }
 </script>
 <script src="common.js"></script>
 <script src="state.js"></script>
