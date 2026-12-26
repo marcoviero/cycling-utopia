@@ -485,3 +485,7 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
 - 2026-12-25: **the rough-pavement rule applied to California everywhere.** 300 ranked in 100 regions, no errors, and the 12 best cells stay the same. 7 cells move by more than 0.02, most of them near Sonoma Mountain Road: Rohnert Park (0.92 to 0.83), Glen Ellen (0.94 to 0.87) and Kenwood (0.85 to 0.77), and Lone Pine (0.85 to 0.79). San Fernando isn't scored in full any more. California's pages now all use the rule.
   - **Check 2 still passes:** 14 of the 15 best of 150 random cells have a first-pass rank within 450.
   - Check 4 comes out the same: 5 of the 9 places expected to be high have one of the best 300 cells within 10 km, and none of those expected to be low has one.
+- 2026-12-25: **the rough-pavement rule applied to Oregon**, on pavement and with gravel. No errors, and the best places stay the same in all four rankings.
+  - On pavement, 40 km no longer count as paved. Around St. Helens the best cell where people live goes from 0.71 to 0.68, and one nearby cell from 0.79 to 0.70 everywhere.
+  - With gravel, 1,293 km of very rough road no longer count at all. Fort Klamath (0.75 to 0.62) and Bonanza (0.72 to 0.63) lose the most, and both leave the ranking.
+  - Every state's results on the page now follow the same rules.
