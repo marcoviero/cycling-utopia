@@ -584,3 +584,6 @@ A failed check is recorded and shown to the author before anything is ranked. Th
 - 2026-12-26: **natural land narrowly fails check 4 as well.** The layer averages 4.1% against 14.6% from photos, 10.5 points too low, limit 10. NLCD in the US was 10.1 points too low against the same reader. CORINE's own natural areas average 5.2% before cells with sealed ground are taken out. The French part came from IGN, because the order at WEkEO hadn't arrived.
   - **Together, scenery comes out too low in both countries, and more so in France:** 0.14 from the layers against 0.36 from photos in Haute-Garonne, 0.53 against 0.64 in the four states. These are averages over random roadside points, not over good rides.
   - The build stops here until the author decides.
+- 2026-12-26: **homes fail check 7 with the cut-off of 50 people within 300 m.** 94.9% of Haute-Garonne's 395 communes with 200 people or more have three possible homes (limit 95%), and 57.1% of the 191 smaller ones (limit 75%).
+  - Other cut-offs were measured, none adopted. At least 20 people: 98.0% and 75.4%. At least 10: 98.5% and 84.3%, with 290 cells to score instead of 247. No cut-off: 99.0% and 92.7%.
+  - The 50 was Claude's judgment, not the author's. The author decides on a new one.
