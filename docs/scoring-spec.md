@@ -581,3 +581,6 @@ A failed check is recorded and shown to the author before anything is ranked. Th
   - They don't miss the same trees. Where photos show 10 to 20% trees, NLCD gives 9.8% and Copernicus 2.4%. At 20 to 40% it is 19.6% and 11.1%. So hedges, rows and garden trees count for less in France than in the US, which makes French scenery look slightly worse, not better.
   - NLCD's natural land is also 10.1 points below the photos.
   - The check in France still fails as it was written. Whether to use the layer is for the author to decide.
+- 2026-12-26: **natural land narrowly fails check 4 as well.** The layer averages 4.1% against 14.6% from photos, 10.5 points too low, limit 10. NLCD in the US was 10.1 points too low against the same reader. CORINE's own natural areas average 5.2% before cells with sealed ground are taken out. The French part came from IGN, because the order at WEkEO hadn't arrived.
+  - **Together, scenery comes out too low in both countries, and more so in France:** 0.14 from the layers against 0.36 from photos in Haute-Garonne, 0.53 against 0.64 in the four states. These are averages over random roadside points, not over good rides.
+  - The build stops here until the author decides.
