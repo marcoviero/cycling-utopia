@@ -6,15 +6,10 @@ import shapely
 from pyproj import Transformer
 
 from cycling_utopia import score
+from cycling_utopia.country import UNITED_STATES, Country
 
 MPH = 0.44704  # metres per second
 SIDEWAYS_PULL = 2.5  # m/s2 drivers accept in a curve
-# Medians of the mapped limits in California, in mph: in the country, in town.
-TYPICAL_LIMIT = {
-    "motorway": (65, 65), "trunk": (55, 45), "primary": (55, 40), "secondary": (45, 35),
-    "tertiary": (40, 30), "unclassified": (35, 25),
-}  # fmt: skip
-OTHER_LIMIT = 25
 
 
 def turning(lines: np.ndarray) -> np.ndarray:
@@ -28,12 +23,16 @@ def turning(lines: np.ndarray) -> np.ndarray:
     return np.bincount(owner[1:][same], bend[same], minlength=len(lines))
 
 
-def car_speed(streets: pd.DataFrame, lines: np.ndarray) -> np.ndarray:
+def car_speed(
+    streets: pd.DataFrame, lines: np.ndarray, country: Country = UNITED_STATES
+) -> np.ndarray:
     """Likely mph of cars: the limit, or slower where the road bends."""
-    kind = streets["highway"].str.removesuffix("_link")
-    country = kind.map({k: v[0] for k, v in TYPICAL_LIMIT.items()}).fillna(OTHER_LIMIT)
-    town = kind.map({k: v[1] for k, v in TYPICAL_LIMIT.items()}).fillna(OTHER_LIMIT)
-    limit = np.where(streets["urban"].astype(bool), town, country)
+    if country.typical_limit is None:
+        raise ValueError(f"typical speed limits for {country.name} haven't been measured")
+    kind, typical = streets["highway"].str.removesuffix("_link"), country.typical_limit
+    outside = kind.map({k: v[0] for k, v in typical.items()}).fillna(country.other_limit)
+    town = kind.map({k: v[1] for k, v in typical.items()}).fillna(country.other_limit)
+    limit = np.where(streets["urban"].astype(bool), town, outside)
     limit = np.where(streets["speed_mph"].notna(), streets["speed_mph"], limit).astype(float)
     radius = streets["length"].to_numpy(float) / np.maximum(turning(lines), 1e-6)
     return np.minimum(limit, np.sqrt(SIDEWAYS_PULL * radius) / MPH)

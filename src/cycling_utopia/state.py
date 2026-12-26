@@ -29,10 +29,11 @@ from cycling_utopia.components import (
     add_weather,
 )
 from cycling_utopia.conditions import car_speed, home_weather
+from cycling_utopia.country import REGIONS
 from cycling_utopia.counts import hpms_traffic, use_counts
 from cycling_utopia.network import Network
 from cycling_utopia.state_roads import PROJECTION
-from cycling_utopia.traffic import CAR_TRIPS_PER_PERSON, FLOW_RANGE, _load_trips, table_traffic
+from cycling_utopia.traffic import FLOW_RANGE, _load_trips, table_traffic
 
 BLOCK_M = 100_000
 MARGIN_M = 3_000
@@ -275,7 +276,8 @@ def state_population(state: str, bounds) -> Box:
 _shared: dict = {}
 
 
-def _share(network: Network) -> None:
+def _share(network: Network, trips_per_person: float) -> None:
+    _shared["trips"] = trips_per_person
     _shared["network"] = network
     _shared["at"] = middles(network)
 
@@ -291,7 +293,7 @@ def _cell_flow(i: int, j: int) -> tuple[np.ndarray, np.ndarray]:
     here = (np.floor(xy / ORIGIN_CELL_M).astype(int) == [i, j]).all(axis=1)
     people = part.nodes["population"].to_numpy(float)
     origins = np.flatnonzero(here & (people > 0))
-    trips = people[origins] * CAR_TRIPS_PER_PERSON
+    trips = people[origins] * _shared["trips"]
     if len(origins) > ORIGINS_PER_CELL:
         rng = np.random.default_rng([i + 10_000, j + 10_000])
         total = trips.sum()
@@ -302,7 +304,7 @@ def _cell_flow(i: int, j: int) -> tuple[np.ndarray, np.ndarray]:
     return part.streets["street_id"].to_numpy()[used], flow[used]
 
 
-def state_flow(network: Network) -> np.ndarray:
+def state_flow(network: Network, trips_per_person: float) -> np.ndarray:
     """Cars per day if everyone drives the fastest route, for the whole state."""
     s = network.streets
     cars = np.flatnonzero(s["car_ok"])
@@ -312,7 +314,9 @@ def state_flow(network: Network) -> np.ndarray:
     cells = np.unique(np.floor(lived_in / ORIGIN_CELL_M).astype(int), axis=0)
     flow = np.zeros(len(s))
     start = time.time()
-    with ProcessPoolExecutor(WORKERS, get_context("spawn"), _share, (slim,)) as pool:
+    with ProcessPoolExecutor(
+        WORKERS, get_context("spawn"), _share, (slim, trips_per_person)
+    ) as pool:
         tasks = [pool.submit(_cell_flow, int(i), int(j)) for i, j in cells]
         for done, task in enumerate(as_completed(tasks), 1):
             rows, extra = task.result()
@@ -323,7 +327,7 @@ def state_flow(network: Network) -> np.ndarray:
 
 
 def main(state: str) -> None:
-    folder = INTERIM / state
+    folder, country = INTERIM / state, REGIONS[state].country
     network = load_roads(state)
     s, nodes = network.streets, network.nodes
     print(f"{len(s):,} streets, {len(nodes):,} nodes", flush=True)
@@ -343,7 +347,7 @@ def main(state: str) -> None:
         add_population(network, box)
         nodes.loc[abroad(state, x.to_numpy(), y.to_numpy()), "population"] = 0
         print(f"{nodes['population'].sum():,.0f} people on the network", flush=True)
-        s["flow"] = state_flow(network)
+        s["flow"] = state_flow(network, country.car_trips_per_person)
         nodes[["population"]].to_parquet(folder / "population.parquet")
         s[["flow", "urban"]].to_parquet(flow_file)
 
@@ -357,7 +361,7 @@ def main(state: str) -> None:
     )
     nodes["z"] = heights.groupby("node_id")["z"].mean()
 
-    s["car_mph"] = car_speed(s, s["geometry"].to_numpy())
+    s["car_mph"] = car_speed(s, s["geometry"].to_numpy(), country)
     # A little wider than the state, so that coasts find a cell over land.
     west, south, east, north = box.bbox()
     weather = state_weather((west - 0.1, south - 0.1, east + 0.1, north + 0.1))
@@ -365,7 +369,7 @@ def main(state: str) -> None:
     nodes["weather"] = home_weather(x, y, PROJECTION[state], weather, first_day)
     del weather
 
-    cars = np.maximum(table_traffic(s), s[["flow"]].to_numpy() * np.array(FLOW_RANGE))
+    cars = np.maximum(table_traffic(s, country), s[["flow"]].to_numpy() * np.array(FLOW_RANGE))
     for level in cars:
         s[f"cars_{level}"] = np.where(s["car_ok"], cars[level], 0.0)
     use_counts(network, s["published"].to_numpy())

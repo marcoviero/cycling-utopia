@@ -9,6 +9,7 @@ import shapely
 from pyproj import Transformer
 
 from cycling_utopia.areas import INTERIM, NETWORK_RADIUS_M, Area
+from cycling_utopia.country import UNITED_STATES, Country
 from cycling_utopia.download import osm_path
 from cycling_utopia.network import Network
 
@@ -60,7 +61,7 @@ def first_number(text: pd.Series) -> pd.Series:
     return pd.to_numeric(text.str.extract(r"(\d+(?:\.\d+)?)", expand=False))
 
 
-def interpret(ways: pd.DataFrame) -> pd.DataFrame:
+def interpret(ways: pd.DataFrame, country: Country = UNITED_STATES) -> pd.DataFrame:
     """Turn raw tags into what the model needs to know."""
     w = ways
     kind = w["highway"]
@@ -69,9 +70,7 @@ def interpret(ways: pd.DataFrame) -> pd.DataFrame:
     known_unpaved = w["surface"].isin(UNPAVED)
     # Cycleways are normally paved. Tracks and paths normally aren't, so they need a tag.
     needs_tag = kind.isin({"track", "path"})
-    private = w["access"].isin({"private", "no", "customers", "delivery"}) | w["vehicle"].isin(
-        {"private", "no"}
-    )
+    private = w["access"].isin(country.no_access) | w["vehicle"].isin({"private", "no"})
     motorway = kind.isin({"motorway", "motorway_link"})
     bike_space = w["shoulder"].isin({"yes", "both", "right"})
     for side in ("cycleway", "cycleway:both", "cycleway:right", "cycleway:left"):
@@ -95,7 +94,7 @@ def interpret(ways: pd.DataFrame) -> pd.DataFrame:
             "bike_ok": ~w["bicycle"].isin({"no", "dismount"})
             & (~motorway | allowed)
             & (~kind.eq("path") | allowed),
-            "car_ok": ~is_path & ~w["motor_vehicle"].isin({"no", "private"}) & ~private,
+            "car_ok": ~is_path & ~w["motor_vehicle"].isin(country.no_cars) & ~private,
             # Paths and service roads are links between roads, not roads to ride for their own sake.
             "is_road": ~is_path & ~kind.isin({"service", "service_link"}),
             "bike_space": bike_space,

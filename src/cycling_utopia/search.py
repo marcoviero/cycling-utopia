@@ -26,9 +26,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from pyproj import Transformer
+from scipy.spatial import cKDTree
 
 from cycling_utopia.areas import INTERIM, NETWORK_RADIUS_M, get_area
 from cycling_utopia.build import PROCESSED, find_rides
+from cycling_utopia.country import REGIONS, UNITED_STATES, Country
 from cycling_utopia.hexes import connected
 from cycling_utopia.network import Network
 from cycling_utopia.rides import N_RIDES, score_doors
@@ -41,6 +43,7 @@ CELL_WIDTH_M = 5_000  # flat side to flat side
 MIN_JUNCTIONS = 10
 FIRST_DOORS, FULL_DOORS = 6, 30
 SECOND_PASS_CELLS, CHECK_CELLS = 450, 150
+LIVED_IN_HOME_M, LIVED_IN_HOME_PEOPLE = 300, 50  # who must live near a home on a country lane
 UNLUCKY_HOMES = 2  # of the first pass's six, with no ride at all
 LIVED_IN_PEOPLE, LIVED_IN_CELLS = 5_000, 300
 TILE_M = 50_000
@@ -74,11 +77,31 @@ def hex_centre(q, r, width: float = CELL_WIDTH_M) -> tuple:
     return (np.asarray(q) + np.asarray(r) / 2) * width, np.asarray(r) * width * np.sqrt(3) / 2
 
 
-def possible_homes(nodes: pd.DataFrame, streets: pd.DataFrame) -> np.ndarray:
+def touching(nodes: pd.DataFrame, streets: pd.DataFrame, kinds: frozenset) -> np.ndarray:
+    """Which junctions are on a public street of one of these kinds."""
+    chosen = streets["highway"].isin(kinds) & streets["public"]
+    result = np.zeros(len(nodes), bool)
+    result[streets.loc[chosen, ["u", "v"]].to_numpy().ravel()] = True
+    return result
+
+
+def people_close_by(nodes: pd.DataFrame, rows: np.ndarray) -> np.ndarray:
+    """People living near each of some junctions."""
+    at, people = nodes[["x", "y"]].to_numpy(), nodes["population"].to_numpy(float)
+    lived_in = np.flatnonzero(people > 0)
+    near = cKDTree(at[lived_in]).query_ball_point(at[rows], LIVED_IN_HOME_M)
+    return np.array([people[lived_in[found]].sum() for found in near])
+
+
+def possible_homes(
+    nodes: pd.DataFrame, streets: pd.DataFrame, country: Country = UNITED_STATES
+) -> np.ndarray:
     """Connected junctions of public residential streets: the statewide version of pick_doors."""
-    homes = streets["highway"].eq("residential") & streets["public"]
-    on_residential = np.zeros(len(nodes), bool)
-    on_residential[streets.loc[homes, ["u", "v"]].to_numpy().ravel()] = True
+    on_residential = touching(nodes, streets, country.home_streets)
+    if country.lived_in_home_streets:
+        lanes = touching(nodes, streets, country.lived_in_home_streets) & ~on_residential
+        lanes = np.flatnonzero(lanes)
+        on_residential[lanes[people_close_by(nodes, lanes) >= LIVED_IN_HOME_PEOPLE]] = True
     ends = streets.loc[streets["is_road"], ["u", "v"]].to_numpy().ravel()
     legs = np.bincount(ends, minlength=len(nodes))
     ok = (streets["paved"] & streets["public"] & streets["bike_ok"]).to_numpy(bool)
@@ -101,7 +124,7 @@ def prepare(state: str) -> None:
     streets["paved"], streets["gravel"] = surface["paved"], surface["gravel"]
     streets["surface_guessed"] = surface["source"].eq("estimate")
     nodes = pd.read_parquet(folder / "ready-nodes.parquet")
-    homes = possible_homes(nodes, streets)
+    homes = possible_homes(nodes, streets, REGIONS[state].country)
     q, r = hex_of(nodes["x"], nodes["y"]).T
     people = pd.DataFrame({"q": q, "r": r, "people": nodes["population"]})
     people = people.groupby(["q", "r"])["people"].sum()

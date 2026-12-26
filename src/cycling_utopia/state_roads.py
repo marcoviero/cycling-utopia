@@ -17,10 +17,11 @@ import shapely
 from pyproj import Transformer
 
 from cycling_utopia.areas import INTERIM, RAW
+from cycling_utopia.country import REGIONS, UNITED_STATES, Country
 from cycling_utopia.network import Network
 from cycling_utopia.osm import KEPT_TAGS, PATHS, ROADS, interpret
 
-PROJECTION = {"california": 3310, "oregon": 2991, "georgia": 26967, "washington": 32149}
+PROJECTION = {name: region.projection for name, region in REGIONS.items()}
 NEAR_JUNCTION_M = 60  # signals tagged this close to a junction belong to it
 
 
@@ -50,9 +51,15 @@ def read(path) -> tuple[pd.DataFrame, dict, dict[int, str]]:
     return ways, points | {"count": np.array(count)}, controls
 
 
-def split(ways: pd.DataFrame, points: dict, controls: dict[int, str], crs: int) -> Network:
+def split(
+    ways: pd.DataFrame,
+    points: dict,
+    controls: dict[int, str],
+    crs: int,
+    country: Country = UNITED_STATES,
+) -> Network:
     """Cut ways at every shared node, so that each street runs between two junctions."""
-    tags = interpret(ways)
+    tags = interpret(ways, country)
     kept = np.zeros(len(ways), bool)
     kept[tags.index] = True
     way = np.repeat(np.arange(len(ways)), points["count"])
@@ -126,7 +133,7 @@ def main(state: str) -> None:
     start = time.time()
     raw = read(RAW / f"osm-{state}" / f"{state}-latest.osm.pbf")
     print(f"read {len(raw[0]):,} ways, {time.time() - start:.0f} s", flush=True)
-    network = split(*raw, PROJECTION[state])
+    network = split(*raw, PROJECTION[state], REGIONS[state].country)
     network.nodes.to_parquet(folder / "nodes.parquet")
     saved = network.streets.assign(geometry=shapely.to_wkb(network.streets["geometry"]))
     saved.to_parquet(folder / "streets.parquet")

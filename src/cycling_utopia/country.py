@@ -1,0 +1,92 @@
+"""What differs between countries: typical speeds and traffic, road rules, homes and map grids.
+
+The scoring rules are the same everywhere and don't belong here. The United States is the default,
+so code that doesn't name a country gives the results it always has.
+"""
+
+from dataclasses import dataclass, field, replace
+
+UNITED_STATES_TOWN = {
+    "motorway": (50_000, 100_000, 200_000),
+    "trunk": (20_000, 35_000, 60_000),
+    "primary": (12_000, 22_000, 40_000),
+    "secondary": (6_000, 13_000, 25_000),
+    "tertiary": (1_500, 4_500, 10_000),
+    "unclassified": (400, 1_200, 4_000),
+    "residential": (150, 500, 1_500),
+    "living_street": (50, 200, 600),
+    "service": (30, 150, 600),
+    "cycleway": (0, 0, 0),
+}
+UNITED_STATES_OPEN_COUNTRY = {
+    "motorway": (15_000, 35_000, 70_000),
+    "trunk": (5_000, 11_000, 25_000),
+    "primary": (2_500, 6_000, 14_000),
+    "secondary": (800, 2_500, 6_000),
+    "tertiary": (250, 900, 2_500),
+    "unclassified": (50, 250, 900),
+    "residential": (50, 200, 700),
+    "living_street": (20, 100, 300),
+    "service": (10, 50, 300),
+    "cycleway": (0, 0, 0),
+}
+
+
+@dataclass(frozen=True)
+class Country:
+    name: str
+    # Cars per day (low, middle, high) by OSM class, in town and in open country.
+    town_traffic: dict = field(repr=False)
+    country_traffic: dict = field(repr=False)
+    car_trips_per_person: float
+    # Typical limits in mph: in the country, in town. None means nobody has measured them yet.
+    typical_limit: dict | None = field(repr=False)
+    other_limit: float
+    # Values of `motor_vehicle` that keep ordinary cars out, and of `access` that keep everyone out.
+    no_cars: frozenset = frozenset({"no", "private"})
+    no_access: frozenset = frozenset({"private", "no", "customers", "delivery"})
+    # Kinds of street whose junctions can be homes: always, and only where people live close by.
+    home_streets: frozenset = frozenset({"residential"})
+    lived_in_home_streets: frozenset = frozenset()
+
+
+UNITED_STATES = Country(
+    name="United States",
+    town_traffic=UNITED_STATES_TOWN,
+    country_traffic=UNITED_STATES_OPEN_COUNTRY,
+    car_trips_per_person=2.5,
+    # Medians of the mapped limits in California.
+    typical_limit={
+        "motorway": (65, 65), "trunk": (55, 45), "primary": (55, 40), "secondary": (45, 35),
+        "tertiary": (40, 30), "unclassified": (35, 25),
+    },
+    other_limit=25,
+)  # fmt: skip
+
+# Starts from the American traffic figures on purpose: the first check asks how wrong they are.
+FRANCE = replace(
+    UNITED_STATES,
+    name="France",
+    typical_limit=None,
+    no_cars=UNITED_STATES.no_cars | {"permit", "official", "forestry", "agricultural"},
+    no_access=UNITED_STATES.no_access | {"forestry", "agricultural"},
+    home_streets=frozenset({"residential", "living_street"}),
+    lived_in_home_streets=frozenset({"unclassified"}),
+)
+
+
+@dataclass(frozen=True)
+class Region:
+    country: Country
+    projection: int  # EPSG code of a grid in metres
+
+
+REGIONS = {
+    "california": Region(UNITED_STATES, 3310),
+    "oregon": Region(UNITED_STATES, 2991),
+    "georgia": Region(UNITED_STATES, 26967),
+    "washington": Region(UNITED_STATES, 32149),
+    "haute-garonne": Region(FRANCE, 2154),
+    "isere": Region(FRANCE, 2154),
+    "pyrenees-atlantiques": Region(FRANCE, 2154),
+}
