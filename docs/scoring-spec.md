@@ -487,5 +487,5 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - Check 4 comes out the same: 5 of the 9 places expected to be high have one of the best 300 cells within 10 km, and none of those expected to be low has one.
 - 2026-12-25: **the rough-pavement rule applied to Oregon**, on pavement and with gravel. No errors, and the best places stay the same in all four rankings.
   - On pavement, 40 km no longer count as paved. Around St. Helens the best cell where people live goes from 0.71 to 0.68, and one nearby cell from 0.79 to 0.70 everywhere.
-  - With gravel, 1,293 km of very rough road no longer count at all. Fort Klamath (0.75 to 0.62) and Bonanza (0.72 to 0.63) lose the most, and both leave the ranking.
+  - With gravel, 1,293 km of very rough road no longer count at all. Fort Klamath (0.75 to 0.62) and Bonanza (0.72 to 0.63) lose the most, but neither was ranked. Two cells near Rocky Point (181st and 212th) leave the ranking.
   - Every state's results on the page now follow the same rules.
