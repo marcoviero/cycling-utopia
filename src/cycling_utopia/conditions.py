@@ -9,6 +9,10 @@ from cycling_utopia import score
 from cycling_utopia.country import UNITED_STATES, Country
 
 MPH = 0.44704  # metres per second
+LIMIT_CLASSES = (
+    "motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential",
+)  # fmt: skip
+FEWEST_LIMITS = 30  # mapped streets needed to name a typical limit
 SIDEWAYS_PULL = 2.5  # m/s2 drivers accept in a curve
 
 
@@ -21,6 +25,21 @@ def turning(lines: np.ndarray) -> np.ndarray:
     bend = np.abs((np.diff(heading) + np.pi) % (2 * np.pi) - np.pi)
     same = owner[1:] == owner[:-1]
     return np.bincount(owner[1:][same], bend[same], minlength=len(lines))
+
+
+def typical_limits(streets: pd.DataFrame) -> dict[str, tuple[int, int]]:
+    """Middle mapped limit in mph by class: in the country, in town. For country.py."""
+    mapped = streets[streets["speed_mph"].notna()]
+    kind = mapped["highway"].str.removesuffix("_link")
+    result, below = {}, (None, None)
+    for name in reversed(LIMIT_CLASSES):
+        groups = [mapped.loc[(kind == name) & (mapped["urban"] == town)] for town in (False, True)]
+        below = tuple(
+            round(float(group["speed_mph"].median())) if len(group) >= FEWEST_LIMITS else value
+            for group, value in zip(groups, below, strict=True)
+        )
+        result[name] = below
+    return dict(reversed(result.items()))
 
 
 def car_speed(

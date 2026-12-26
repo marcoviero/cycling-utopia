@@ -1,6 +1,8 @@
 """Compare estimated traffic with a region's real counts. See "France and Italy" in the spec.
 
-Run after state_roads.py: uv run python -m cycling_utopia.traffic_check haute-garonne
+Run after state_roads.py:
+  uv run python -m cycling_utopia.traffic_check haute-garonne        how good the estimate is
+  uv run python -m cycling_utopia.traffic_check haute-garonne fit    settings that would do better
 """
 
 import sys
@@ -18,7 +20,10 @@ from cycling_utopia.traffic import FLOW_RANGE, LEVELS, base_class, table_traffic
 
 NEAR_M, SINCE = 30, 2012
 MINOR = ("tertiary", "unclassified", "residential")
-SQUARE_M = 10_000
+SQUARE_M, FOLDS = 10_000, 5
+TRIP_FACTORS = (0.25, 0.35, 0.5, 0.7, 1, 1.4, 2)
+TABLE_FACTORS = np.geomspace(0.2, 5, 97)
+FEWEST_SITES = 20
 
 
 def plain(route: pd.Series) -> pd.Series:
@@ -123,6 +128,57 @@ def report(found: pd.DataFrame, column: str = "estimate") -> pd.DataFrame:
     return pd.DataFrame(rows).T
 
 
+def adjusted(found: pd.DataFrame, trips: float, table: dict) -> np.ndarray:
+    """The estimate with other settings. `table` has a factor for each (class, in town)."""
+    factor = [table.get(group, 1.0) for group in zip(found["kind"], found["town"], strict=True)]
+    return np.maximum(found["table"] * factor, found["flow"] * trips).to_numpy()
+
+
+def table_factors(found: pd.DataFrame, trips: float) -> dict:
+    """For each group of roads, the factor that puts the middle ratio closest to 1."""
+    result = {}
+    for group, rows in found.groupby(["kind", "town"]):
+        if len(rows) < FEWEST_SITES:
+            continue
+        lean = [
+            np.median(np.log(np.maximum(rows["table"] * f, rows["flow"] * trips) / rows["cars"]))
+            for f in TABLE_FACTORS
+        ]
+        result[group] = float(TABLE_FACTORS[np.argmin(np.abs(lean))])
+    return result
+
+
+def fit(found: pd.DataFrame) -> tuple[float, dict]:
+    """Trips and table factors with the smallest typical error on minor roads."""
+    minor, best = found["kind"].isin(MINOR).to_numpy(), None
+    for trips in TRIP_FACTORS:
+        table = table_factors(found, trips)
+        ratio = np.log(adjusted(found, trips, table) / found["cars"].to_numpy())[minor]
+        error = np.median(np.abs(ratio))
+        if best is None or error < best[0]:
+            best = error, trips, table
+    return best[1:]
+
+
+def held_out(found: pd.DataFrame) -> np.ndarray:
+    """Estimates for each site from settings fitted without its 10 km square."""
+    squares = np.floor(found[["x", "y"]].to_numpy() / SQUARE_M)
+    _, square = np.unique(squares, axis=0, return_inverse=True)
+    fold = np.random.default_rng(0).integers(0, FOLDS, square.max() + 1)[square.ravel()]
+    result = np.full(len(found), np.nan)
+    for f in range(FOLDS):
+        result[fold == f] = adjusted(found[fold == f], *fit(found[fold != f]))
+    return result
+
+
+def show_fit(region: str) -> None:
+    found = pd.read_parquet(INTERIM / region / "traffic-check.parquet")
+    trips, table = fit(found)
+    print(f"trips x{trips}, table:", {k: round(v, 2) for k, v in table.items()})
+    print("on squares held out:")
+    print(report(found.assign(held_out=held_out(found)), "held_out").round(2).to_string())
+
+
 def main(region: str) -> None:
     found = compare(region)
     found.to_parquet(INTERIM / region / "traffic-check.parquet")
@@ -134,4 +190,4 @@ def main(region: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    show_fit(sys.argv[1]) if sys.argv[2:] == ["fit"] else main(sys.argv[1])

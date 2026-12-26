@@ -5,7 +5,7 @@ import pytest
 import shapely
 
 from cycling_utopia.state_roads import inside, join
-from cycling_utopia.traffic_check import match, plain, verdict
+from cycling_utopia.traffic_check import fit, held_out, match, plain, verdict
 
 
 def test_route_numbers_are_compared_without_their_spelling():
@@ -44,3 +44,22 @@ def test_ways_are_kept_if_any_point_is_in_the_box():
     points = {"lon": np.array([3.0, 3.5, 9]), "lat": np.array([46.5, 46.5, 46.5])}
     box = (690_000, 6_590_000, 710_000, 6_610_000)  # around 3 east, 46.5 north
     assert inside(points | {"count": np.array([2, 1])}, box, 2154).tolist() == [True, False]
+
+
+def made_up_sites(trips: float, factor: float) -> pd.DataFrame:
+    rng = np.random.default_rng(0)
+    n = 400
+    found = pd.DataFrame({
+        "kind": "tertiary", "town": rng.random(n) < 0.5, "table": 900.0,
+        "flow": rng.lognormal(7, 1.5, n), "x": rng.uniform(0, 1e5, n), "y": rng.uniform(0, 1e5, n),
+    })  # fmt: skip
+    noise = rng.lognormal(0, 0.1, n)
+    return found.assign(cars=np.maximum(900 * factor, found["flow"] * trips) * noise)
+
+
+def test_the_fit_finds_the_settings_that_made_the_counts():
+    found = made_up_sites(trips=0.5, factor=0.4)
+    trips, table = fit(found)
+    assert trips == 0.5
+    assert [table["tertiary", town] for town in (False, True)] == pytest.approx([0.4] * 2, rel=0.1)
+    assert verdict(held_out(found), found["cars"].to_numpy())["error"] < 1.15
