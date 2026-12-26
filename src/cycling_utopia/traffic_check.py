@@ -47,7 +47,7 @@ def isere() -> pd.DataFrame:
     longest = [max(shape.geoms, key=lambda line: line.length) for shape in table.geometry]
     return table.assign(
         cars=pd.to_numeric(table["tmja_tv"]), year=pd.to_numeric(table["annee_ref_tv"]),
-        place=table["id"].astype(str), geometry=[line.interpolate(0.5, True) for line in longest],
+        place=table["id"].astype(str), geometry=[line.interpolate(0.5, normalized=True) for line in longest],
     )  # fmt: skip
 
 

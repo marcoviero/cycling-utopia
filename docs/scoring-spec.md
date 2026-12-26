@@ -557,3 +557,10 @@ A failed check is recorded and shown to the author before anything is ranked. Th
   - Typical limits in mph, country and town: motorway 81 and 56, trunk 68 and 43, primary 50 and 31, secondary 50 and 31, tertiary 50 and 19, unclassified 31 and 19, everything smaller 19.
   - **An oddity to watch:** in open country the table now gives unclassified roads (about 330 cars a day) more than tertiary ones (180), before car trips are added. Only 35 unclassified sites were counted, probably the busier ones, so quiet lanes may be overestimated.
   - Isère's figures are for sections of road, from its 2022 map. Each is compared at the middle of its section. Sections without a figure or a year, or older than 2012, are left out.
+- 2026-12-26: **the French traffic settings pass in both departments kept aside.** Used once, unchanged, after commit 70c0f03. Limits: typical error 2.0, lean 0.67 to 1.5.
+  - **Isère, 247 minor-road sites in 68 squares of 10 km: typical error 1.75** (90% range 1.63 to 1.88), **lean 0.74.**
+  - **Pyrénées-Atlantiques, 41 sites in 27 squares: typical error 1.44** (1.36 to 1.64), **lean 0.77.** The weaker test of the two.
+  - Both lean low: estimates are about a quarter under the counts. The settings aren't corrected for it, since that would use up the test.
+  - **Busy roads are the weak spot.** Ignoring speed, and taking 5,000 cars a day in the country and 1,500 in town as the most that feels easy, 23 of Isère's 75 busy minor sites are estimated as easy, and 1 of 5 in Pyrénées-Atlantiques. On bigger roads it is 48 of 374 and 34 of 101. Published counts replace the estimate where there are any.
+  - **The smallest roads are still untested.** Unclassified and residential roads have 11 sites in Isère and 1 in Pyrénées-Atlantiques. Isère's 6 residential sites give 1.92; the rest are too few to report.
+  - Haute-Garonne with the final settings gives 1.80 and a lean of 1.00, but on the counts the settings were fitted to. The fair figure stays 1.87.
