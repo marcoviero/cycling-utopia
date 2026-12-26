@@ -571,3 +571,5 @@ A failed check is recorded and shown to the author before anything is ranked. Th
   - **Published counts on French roads** are points, not sections. A count is used along its own road, by route number, up to 3 km away, and no further than the first junction with another tertiary or bigger road. Where two reach a street, the nearer one wins. Only counts since 2012 are used.
   - **Ranked cells** are those with homes in Haute-Garonne. Rides may use every road in the box.
   - The income check isn't run in France. It never changed a score.
+- 2026-12-26: **climbing (check 5) passes.** The 10 m heights are within 0.6% of 5 m ones on four squares of 10 km: the plain of Lauragais (0.0%), the hills of Comminges (+0.3%), the Pyrenees at Luchon (+0.1%) and Val d'Aran, mostly in France on that square, with Spain filled in (+0.6%). The limit is 5%.
+- 2026-12-26: **counts hold along their roads.** With half of Haute-Garonne's counts carried along their roads, 742 of the others lie on a street they reach. Typical error 1.12, 96% within a factor of 2, no lean. Some pairs are close together, which flatters this. All the counts together reach 2,621 km of road.
