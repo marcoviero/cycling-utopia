@@ -234,8 +234,11 @@ def eobs(bounds, years: tuple[int, int]) -> dict[str, dict[str, np.ndarray]]:
     for variable, (name, inside, add) in EOBS.items():
         path = next((RAW / "eobs").glob(f"{inside}_*.nc"))
         with rasterio.open(path) as raster:
-            window = rasterio.windows.from_bounds(west, south, east, north, raster.transform)
-            window = window.round_offsets("floor").round_lengths("ceil")
+            step, grid = raster.transform.a, raster.transform
+            col0, row0 = int((west - grid.c) / step), int((grid.f - north) / step)
+            col1 = int(np.ceil((east - grid.c) / step))
+            row1 = int(np.ceil((grid.f - south) / step))
+            window = rasterio.windows.Window(col0, row0, col1 - col0, row1 - row0)
             days = np.array(
                 json.loads("[" + raster.tags()["NETCDF_DIM_time_VALUES"].strip("{}") + "]")
             )
@@ -253,7 +256,7 @@ def eobs(bounds, years: tuple[int, int]) -> dict[str, dict[str, np.ndarray]]:
         }
     with rasterio.open(next((RAW / "eobs").glob("elev_*.nc"))) as raster:
         lon, lat = np.meshgrid(result["pr"]["lon"], result["pr"]["lat"])
-        row, col = raster.index(lon.ravel(), lat.ravel())
+        col, row = ~raster.transform @ (lon.ravel(), lat.ravel())
         heights = raster.read(1)[np.asarray(row, int), np.asarray(col, int)].reshape(lon.shape)
         result["height"] = np.where(heights == raster.nodata, np.nan, heights)
     return result
