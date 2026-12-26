@@ -4,8 +4,9 @@ import pandas as pd
 import pytest
 import shapely
 
+from cycling_utopia.french_counts import match, plain
 from cycling_utopia.state_roads import inside, join
-from cycling_utopia.traffic_check import fit, held_out, match, plain, verdict
+from cycling_utopia.traffic_check import fit, held_out, verdict
 
 
 def test_route_numbers_are_compared_without_their_spelling():

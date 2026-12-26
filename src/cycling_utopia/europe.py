@@ -1,0 +1,283 @@
+"""European sources, written in the form of the American ones, so the same code measures both.
+
+Fetch once by hand, into data/raw. The spec's "France and Italy" section says why each was chosen.
+  eobs/         daily E-OBS_EU and its heights, from the Copernicus Climate Data Store
+  copernicus/   tree cover and imperviousness densities 2021, and CORINE 2018, from WEkEO
+  counts/       departments' published traffic counts
+Elevation is fetched block by block, as in the US.
+"""
+
+import json
+import re
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import rasterio
+import shapely
+from affine import Affine
+from pyproj import Transformer
+from rasterio.crs import CRS
+from rasterio.features import rasterize
+from rasterio.merge import merge
+from rasterio.transform import from_origin
+from rasterio.warp import Resampling, reproject, transform_bounds
+from scipy.spatial import cKDTree
+
+from cycling_utopia.areas import RAW
+from cycling_utopia.conditions import good_days
+
+IGN = (
+    "https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
+    "&LAYERS=ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES&STYLES=normal&CRS=EPSG:2154"
+    "&BBOX={},{},{},{}&WIDTH={}&HEIGHT={}&FORMAT=image/x-bil;bits=32"
+)
+SPAIN = (
+    "https://servicios.idee.es/wcs-inspire/mdt?service=WCS&version=2.0.1&request=GetCoverage"
+    "&coverageId=Elevacion25830_5&subset=x({},{})&subset=y({},{})"
+    "&format=application/asc&scalefactor=0.5"
+)
+FRENCH_GRID, SPANISH_GRID, EUROPEAN_GRID = 2154, 25830, 3035
+HEIGHT_STEP_M = 10
+IGN_TILE, SPANISH_TILE = 4_000, 1_000  # cells a side in one request
+NO_HEIGHT = -9_999.0
+NEAR_ROADS_M = 60
+LAND_STEP_M = 30  # as NLCD
+# CORINE classes counted as natural: forest, grassland, moor, scrub, bare land, wetland, water.
+CORINE_NATURAL = (*range(23, 35), *range(35, 40), *range(40, 45))
+CORINE_CLASSES = 44
+SEALED_SHARE = 1  # percent of a cell's ground, from which it can't be natural
+# The NLCD codes that components.py looks for.
+HARD, PAVED, NATURAL, OTHER, UNKNOWN = 24, 23, 71, 82, 250
+EOBS = {  # name of the American variable: file, name inside it, and what to add
+    "pr": ("precipitation_amount", "rr", 0.0),
+    "tmmx": ("maximum_temperature", "tx", 273.15),
+    "tmmn": ("minimum_temperature", "tn", 273.15),
+}
+COLDER_PER_M = 0.0065
+HEIGHT_BANDS_M = 50
+
+
+def fetch(url: str) -> bytes:
+    """With curl, which knows the certificates that these servers use."""
+    command = ["curl", "-sSfg", "--retry", "4", "--retry-all-errors", "-m", "180", url]
+    return subprocess.run(command, capture_output=True, check=True).stdout
+
+
+def saved(path: Path, data: np.ndarray, transform, crs: int, nodata: float) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix(".part.tif")
+    with rasterio.open(
+        part, "w", driver="GTiff", dtype=data.dtype, count=1, crs=CRS.from_epsg(crs),
+        height=data.shape[0], width=data.shape[1], transform=transform, nodata=nodata,
+        compress="deflate", tiled=True,
+    ) as out:  # fmt: skip
+        out.write(data, 1)
+    part.rename(path)
+    return path
+
+
+def rounded_out(bounds, step: float) -> tuple[int, int, int, int]:
+    west, south, east, north = bounds
+    low, high = (
+        (lambda v: int(np.floor(v / step) * step)),
+        (lambda v: int(np.ceil(v / step) * step)),
+    )
+    return low(west), low(south), high(east), high(north)
+
+
+def french_heights(bounds) -> np.ndarray:
+    """Heights every 10 m from IGN's bare-ground model, NaN outside France."""
+    west, south, east, north = bounds
+    rows, cols = (north - south) // HEIGHT_STEP_M, (east - west) // HEIGHT_STEP_M
+    result = np.empty((rows, cols), "float32")
+    for r in range(0, rows, IGN_TILE):
+        for c in range(0, cols, IGN_TILE):
+            h, w = min(IGN_TILE, rows - r), min(IGN_TILE, cols - c)
+            left, top = west + c * HEIGHT_STEP_M, north - r * HEIGHT_STEP_M
+            box = left, top - h * HEIGHT_STEP_M, left + w * HEIGHT_STEP_M, top
+            data = np.frombuffer(fetch(IGN.format(*box, w, h)), "<f4")
+            if data.size != h * w:
+                raise OSError(f"IGN sent {data.size} heights instead of {h * w}")
+            result[r : r + h, c : c + w] = data.reshape(h, w)
+    result[result < -1_000] = np.nan
+    return result
+
+
+def read_text_grid(answer: bytes) -> tuple[np.ndarray, float, float, float]:
+    """An Esri text grid inside a multipart answer: heights, left, top and step."""
+    text = answer.decode("latin-1")
+    text = text[re.search(r"ncols", text, re.IGNORECASE).start() :]
+    head = {
+        k.lower(): float(v)
+        for k, v in re.findall(r"^([A-Za-z_]+)\s+(\S+)\s*$", text[:600], re.MULTILINE)
+    }
+    rows, cols, step = int(head["nrows"]), int(head["ncols"]), head["cellsize"]
+    lines = [line for line in text.splitlines() if re.match(r"\s*-?\d", line)][:rows]
+    data = np.array([np.array(line.split(), "float32") for line in lines])
+    if data.shape != (rows, cols):
+        raise OSError(f"Spanish heights have shape {data.shape}, not {(rows, cols)}")
+    data[data < -1_000] = np.nan
+    return data, head["xllcorner"], head["yllcorner"] + rows * step, step
+
+
+def fill_from_spain(heights: np.ndarray, transform, wanted: np.ndarray) -> None:
+    """Fill the wanted empty cells from the Spanish model, on the French grid. Changes `heights`."""
+    if not wanted.any():
+        return
+    row, col = np.nonzero(wanted)
+    x, y = transform * (col + 0.5, row + 0.5)
+    sx, sy = Transformer.from_crs(FRENCH_GRID, SPANISH_GRID, always_xy=True).transform(x, y)
+    size = SPANISH_TILE * HEIGHT_STEP_M
+    tiles = np.unique(np.floor(np.column_stack([sx, sy]) / size).astype(int), axis=0)
+    for i, j in tiles:
+        # Slightly wider than the tile, so that neighbors meet.
+        box = i * size - 50, (i + 1) * size + 50, j * size - 50, (j + 1) * size + 50
+        data, left, top, step = read_text_grid(fetch(SPAIN.format(*box)))
+        here = (np.floor(sx / size) == i) & (np.floor(sy / size) == j)
+        part = (
+            slice(row[here].min(), row[here].max() + 1),
+            slice(col[here].min(), col[here].max() + 1),
+        )
+        piece = np.full(heights[part].shape, np.nan, "float32")
+        reproject(
+            data, piece, src_transform=from_origin(left, top, step, step),
+            src_crs=CRS.from_epsg(SPANISH_GRID),
+            dst_transform=transform * Affine.translation(part[1].start, part[0].start),
+            dst_crs=CRS.from_epsg(FRENCH_GRID), src_nodata=np.nan, dst_nodata=np.nan,
+            resampling=Resampling.bilinear,
+        )  # fmt: skip
+        target = heights[part]  # a view, so this changes `heights`
+        use = np.isnan(target) & np.isfinite(piece)
+        target[use] = piece[use]
+
+
+def elevation(box, lines: np.ndarray) -> Path:
+    """Heights for a block. Spain is asked only for land near these streets."""
+    path = RAW / box.name / "elevation.tif"
+    if path.exists():
+        return path
+    bounds = rounded_out(box.bounds, HEIGHT_STEP_M)
+    heights = french_heights(bounds)
+    transform = from_origin(bounds[0], bounds[3], HEIGHT_STEP_M, HEIGHT_STEP_M)
+    empty = np.isnan(heights)
+    if empty.any():
+        near = shapely.buffer(lines, NEAR_ROADS_M, quad_segs=2)
+        empty &= rasterize(near, heights.shape, transform=transform).astype(bool)
+    fill_from_spain(heights, transform, empty)
+    data = np.where(np.isnan(heights), NO_HEIGHT, heights).astype("float32")
+    return saved(path, data, transform, FRENCH_GRID, NO_HEIGHT)
+
+
+def averaged(data: np.ndarray, times: int) -> np.ndarray:
+    """Mean of each block of cells, NaN where any part is unknown."""
+    rows, cols = (n // times for n in data.shape)
+    return data.reshape(rows, times, cols, times).mean(axis=(1, 3))
+
+
+def density(folder: str, bounds) -> np.ndarray:
+    """A Copernicus density in percent, averaged to 30 m. Codes above 100 mean "unknown"."""
+    files = sorted((RAW / "copernicus" / folder).glob("*.tif"))
+    data, _ = merge(files, bounds=bounds, res=10, nodata=255)
+    data = data[0].astype("float32")
+    data[data > 100] = np.nan
+    return averaged(data, LAND_STEP_M // 10)
+
+
+def corine(bounds, shape: tuple) -> np.ndarray:
+    """Which 30 m cells are natural: 1, 0, or NaN where CORINE has nothing."""
+    path = next((RAW / "copernicus/corine").rglob("*CLC2018*.tif"))
+    left, _, _, top = bounds
+    into = np.zeros(shape, "int16")
+    with rasterio.open(path) as raster:
+        reproject(
+            rasterio.band(raster, 1), into, dst_crs=CRS.from_epsg(EUROPEAN_GRID),
+            dst_transform=from_origin(left, top, LAND_STEP_M, LAND_STEP_M),
+            src_crs=CRS.from_epsg(EUROPEAN_GRID), dst_nodata=0, resampling=Resampling.nearest,
+        )  # fmt: skip
+    known = (into >= 1) & (into <= CORINE_CLASSES)
+    return np.where(known, np.isin(into, CORINE_NATURAL), np.nan)
+
+
+def land_codes(sealed: np.ndarray, natural: np.ndarray) -> np.ndarray:
+    """The NLCD code that means the same thing for each cell."""
+    codes = np.select(
+        [np.isnan(sealed) | np.isnan(natural), sealed >= 80, sealed >= 50,
+         (natural == 1) & (sealed < SEALED_SHARE)],
+        [UNKNOWN, HARD, PAVED, NATURAL], OTHER,
+    )  # fmt: skip
+    return codes.astype("uint8")
+
+
+def land(box) -> None:
+    """Tree cover, and land cover in NLCD's codes."""
+    folder = RAW / box.name
+    if (folder / "land_cover.tif").exists() and (folder / "canopy.tif").exists():
+        return
+    wide = transform_bounds(box.utm, EUROPEAN_GRID, *box.bounds)
+    bounds = rounded_out(wide, LAND_STEP_M)
+    transform = from_origin(bounds[0], bounds[3], LAND_STEP_M, LAND_STEP_M)
+    trees = density("tcd", bounds)
+    saved(folder / "canopy.tif", np.where(np.isnan(trees), 255, trees).astype("float32"),
+          transform, EUROPEAN_GRID, 255)  # fmt: skip
+    sealed = density("imp", bounds)
+    codes = land_codes(sealed, corine(bounds, sealed.shape))
+    saved(folder / "land_cover.tif", codes, transform, EUROPEAN_GRID, UNKNOWN)
+
+
+def eobs(bounds, years: tuple[int, int]) -> dict[str, dict[str, np.ndarray]]:
+    """Daily weather in the form state.state_weather gives it, plus the height of each cell."""
+    west, south, east, north = bounds
+    result = {}
+    first, last = (pd.Timestamp(d) for d in (f"{years[0]}-01-01", f"{years[1]}-12-31"))
+    for variable, (name, inside, add) in EOBS.items():
+        path = next((RAW / "eobs").glob(f"{inside}_*.nc"))
+        with rasterio.open(path) as raster:
+            window = rasterio.windows.from_bounds(west, south, east, north, raster.transform)
+            window = window.round_offsets("floor").round_lengths("ceil")
+            days = np.array(
+                json.loads("[" + raster.tags()["NETCDF_DIM_time_VALUES"].strip("{}") + "]")
+            )
+            dates = pd.Timestamp("1950-01-01") + pd.to_timedelta(days, unit="D")
+            bands = np.flatnonzero((dates >= first) & (dates <= last))
+            if len(bands) != (last - first).days + 1:
+                raise ValueError(f"{name} has {len(bands)} of the {(last - first).days + 1} days")
+            raw = raster.read((bands + 1).tolist(), window=window).astype("float32")
+            values = np.where(raw == raster.nodata, np.nan, raw * raster.scales[0] + add)
+            where = raster.window_transform(window)
+        result[variable] = {
+            "values": values,
+            "lat": where.f + (np.arange(values.shape[1]) + 0.5) * where.e,
+            "lon": where.c + (np.arange(values.shape[2]) + 0.5) * where.a,
+        }
+    with rasterio.open(next((RAW / "eobs").glob("elev_*.nc"))) as raster:
+        lon, lat = np.meshgrid(result["pr"]["lon"], result["pr"]["lat"])
+        row, col = raster.index(lon.ravel(), lat.ravel())
+        heights = raster.read(1)[np.asarray(row, int), np.asarray(col, int)].reshape(lon.shape)
+        result["height"] = np.where(heights == raster.nodata, np.nan, heights)
+    return result
+
+
+def weather_at_height(x, y, z, crs: int, weather: dict, start: str) -> np.ndarray:
+    """Weather score at points, each at its own height, from the nearest cell that has data."""
+    rain, high, low = (weather[v]["values"] for v in ("pr", "tmmx", "tmmn"))
+    lon, lat = np.meshgrid(weather["pr"]["lon"], weather["pr"]["lat"])
+    known = np.isfinite(weather["height"]) & ~np.isnan(rain).any(axis=0)
+    known &= ~np.isnan(high).any(axis=0) & ~np.isnan(low).any(axis=0)
+    to_metres = Transformer.from_crs(4326, crs, always_xy=True)
+    cells = np.column_stack(to_metres.transform(lon[known], lat[known]))
+    _, cell = cKDTree(cells).query(np.column_stack([x, y]))
+    rain, high, low = rain[:, known], high[:, known], low[:, known]
+    above = np.asarray(z, float) - weather["height"][known][cell]
+    # The score at steps of 50 m, and a straight line between them.
+    bottom = np.floor(np.nanmin(above) / HEIGHT_BANDS_M) * HEIGHT_BANDS_M
+    steps = np.arange(bottom, np.nanmax(above) + 2 * HEIGHT_BANDS_M, HEIGHT_BANDS_M)
+    table = np.array(
+        [good_days(rain, high - h * COLDER_PER_M, low - h * COLDER_PER_M, start) for h in steps]
+    )
+    place = np.nan_to_num((above - bottom) / HEIGHT_BANDS_M)
+    k = np.clip(place.astype(int), 0, len(steps) - 2)
+    part = place - k
+    score = table[k, cell] * (1 - part) + table[k + 1, cell] * part
+    return np.where(np.isfinite(above), score, np.nan)

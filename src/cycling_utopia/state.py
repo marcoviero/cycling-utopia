@@ -20,7 +20,7 @@ from pyproj import Transformer
 from rasterio.features import geometry_window
 from rasterio.warp import transform_bounds
 
-from cycling_utopia import download
+from cycling_utopia import download, europe, french_counts
 from cycling_utopia.areas import INTERIM, RAW
 from cycling_utopia.components import (
     add_built_up,
@@ -90,6 +90,13 @@ def middles(network: Network) -> np.ndarray:
     return (xy[network.streets["u"]] + xy[network.streets["v"]]) / 2
 
 
+def daily_weather(state: str, bounds) -> dict[str, dict[str, np.ndarray]]:
+    """Daily weather from whichever source covers the region."""
+    if REGIONS[state].country.european:
+        return europe.eobs(bounds, download.YEARS)
+    return state_weather(bounds)
+
+
 def state_weather(bounds) -> dict[str, dict[str, np.ndarray]]:
     """Daily weather for a state, from gridMET's yearly files.
 
@@ -134,7 +141,8 @@ def save_block_weather(weather: dict, box: Box) -> None:
     folder = RAW / box.name
     folder.mkdir(parents=True, exist_ok=True)
     margin = 0.1  # degrees, so that coasts find a cell over land
-    for variable, data in weather.items():
+    for variable in download.GRIDMET_VARIABLES:
+        data = weather[variable]
         path = folder / f"gridmet_{variable}.npz"
         if path.exists():
             continue
@@ -148,12 +156,18 @@ def save_block_weather(weather: dict, box: Box) -> None:
 
 def measure_block(box: Box, network: Network, path, node_path) -> str:
     start = time.time()
-    download.download(box, with_roads=False, with_population=False)
+    european = REGIONS[box.name.split("/")[0]].country.european
+    if european:
+        europe.elevation(box, network.streets["geometry"].to_numpy())
+        europe.land(box)
+    else:
+        download.download(box, with_roads=False, with_population=False)
     fetched = time.time()
     add_terrain_and_land(network, box)
     add_built_up(network, box)
     add_weather(network, box)
-    has_counts = len(pd.read_parquet(RAW / box.name / "hpms.parquet")) > 0
+    # French counts are added later, because one can reach into the next block.
+    has_counts = not european and len(pd.read_parquet(RAW / box.name / "hpms.parquet")) > 0
     network.streets["published"] = hpms_traffic(network, box) if has_counts else np.nan
     network.nodes[["node_id", "z"]].to_parquet(node_path)
     network.streets[["street_id", *BLOCK_MEASURES]].to_parquet(path)
@@ -182,7 +196,7 @@ def measure_blocks(state: str, network: Network) -> None:
     print(f"{len(groups)} blocks, {len(todo)} to do", flush=True)
     if todo:
         corners = np.array([box.bbox() for box in todo])
-        weather = state_weather((*corners[:, :2].min(axis=0), *corners[:, 2:].max(axis=0)))
+        weather = daily_weather(state, (*corners[:, :2].min(axis=0), *corners[:, 2:].max(axis=0)))
         for box in todo:
             save_block_weather(weather, box)
         del weather
@@ -365,6 +379,8 @@ def main(state: str) -> None:
     if len(measured) != len(s):
         raise ValueError(f"measured {len(measured)} of {len(s)} streets")
     s[BLOCK_MEASURES] = measured
+    if country.european:
+        s["published"] = french_counts.published(state, s)
     heights = pd.concat(
         [pd.read_parquet(f) for f in sorted((folder / "blocks").glob("nodes-*.parquet"))]
     )
@@ -373,9 +389,14 @@ def main(state: str) -> None:
     s["car_mph"] = car_speed(s, s["geometry"].to_numpy(), country)
     # A little wider than the state, so that coasts find a cell over land.
     west, south, east, north = box.bbox()
-    weather = state_weather((west - 0.1, south - 0.1, east + 0.1, north + 0.1))
+    weather = daily_weather(state, (west - 0.1, south - 0.1, east + 0.1, north + 0.1))
     first_day = f"{download.YEARS[0]}-01-01"
-    nodes["weather"] = home_weather(x, y, PROJECTION[state], weather, first_day)
+    if country.european:
+        nodes["weather"] = europe.weather_at_height(
+            x, y, nodes["z"], PROJECTION[state], weather, first_day
+        )
+    else:
+        nodes["weather"] = home_weather(x, y, PROJECTION[state], weather, first_day)
     del weather
 
     cars = np.maximum(table_traffic(s, country), s[["flow"]].to_numpy() * np.array(FLOW_RANGE))

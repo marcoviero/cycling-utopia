@@ -23,12 +23,14 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from multiprocessing import get_context
 from pathlib import Path
 
+import geopandas as gpd
 import numpy as np
 import pandas as pd
+import shapely
 from pyproj import Transformer
 from scipy.spatial import cKDTree
 
-from cycling_utopia.areas import INTERIM, NETWORK_RADIUS_M, get_area
+from cycling_utopia.areas import INTERIM, NETWORK_RADIUS_M, RAW, get_area
 from cycling_utopia.build import PROCESSED, find_rides
 from cycling_utopia.country import REGIONS, UNITED_STATES, Country
 from cycling_utopia.hexes import connected
@@ -111,6 +113,17 @@ def possible_homes(
     return np.flatnonzero(on_residential & (legs >= 3) & joined)
 
 
+def in_region(state: str, nodes: pd.DataFrame) -> np.ndarray:
+    """Which junctions are inside the region, where its roads reach further than it does."""
+    code = REGIONS[state].department
+    if code is None:
+        return np.ones(len(nodes), bool)
+    shapes = gpd.read_file(RAW / "france/departments.geojson").to_crs(PROJECTION[state])
+    outline = shapes.set_index("code").geometry[code]
+    shapely.prepare(outline)
+    return shapely.contains_xy(outline, nodes["x"].to_numpy(), nodes["y"].to_numpy())
+
+
 def prepare(state: str) -> None:
     """Split the state's roads into tiles that load quickly, and list the cells."""
     folder = INTERIM / state
@@ -125,6 +138,7 @@ def prepare(state: str) -> None:
     streets["surface_guessed"] = surface["source"].eq("estimate")
     nodes = pd.read_parquet(folder / "ready-nodes.parquet")
     homes = possible_homes(nodes, streets, REGIONS[state].country)
+    homes = homes[in_region(state, nodes.iloc[homes])]
     q, r = hex_of(nodes["x"], nodes["y"]).T
     people = pd.DataFrame({"q": q, "r": r, "people": nodes["population"]})
     people = people.groupby(["q", "r"])["people"].sum()

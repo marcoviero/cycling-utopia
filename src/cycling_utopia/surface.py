@@ -15,6 +15,7 @@ from scipy.spatial import cKDTree
 from sklearn.ensemble import HistGradientBoostingClassifier
 
 from cycling_utopia.areas import INTERIM, RAW
+from cycling_utopia.country import REGIONS
 from cycling_utopia.osm import PATHS, ROADS, UNPAVED
 
 GRAVEL = {"gravel", "fine_gravel", "compacted", "unpaved", "pebblestone"}
@@ -42,14 +43,19 @@ EXTRA_TAGS = ("surface", "tracktype", "smoothness", "tiger:reviewed", "tiger:cfc
 def way_tags(state: str) -> pd.DataFrame:
     """Tags that hint at a road's surface, by way."""
     wanted = ROADS | {f"{r}_link" for r in ROADS} | PATHS
-    path = RAW / f"osm-{state}" / f"{state}-latest.osm.pbf"
-    source = osmium.FileProcessor(str(path), osmium.osm.WAY)
+    paths = [
+        RAW / f"osm-{name}" / f"{name}-latest.osm.pbf"
+        for name in REGIONS[state].extracts or (state,)
+    ]
     rows = [
         (way.id, *(way.tags.get(k) for k in EXTRA_TAGS))
-        for way in source.with_filter(osmium.filter.KeyFilter("highway"))
+        for path in paths
+        for way in osmium.FileProcessor(str(path), osmium.osm.WAY).with_filter(
+            osmium.filter.KeyFilter("highway")
+        )
         if way.tags.get("highway") in wanted
     ]
-    return pd.DataFrame(rows, columns=["way", *EXTRA_TAGS]).set_index("way")
+    return pd.DataFrame(rows, columns=["way", *EXTRA_TAGS]).drop_duplicates("way").set_index("way")
 
 
 def agency_surface(state: str, lines: np.ndarray) -> np.ndarray:
@@ -58,6 +64,8 @@ def agency_surface(state: str, lines: np.ndarray) -> np.ndarray:
     along = shapely.line_interpolate_point(
         np.repeat(lines, 5), np.tile([0.1, 0.3, 0.5, 0.7, 0.9], len(lines)), normalized=True
     )
+    if REGIONS[state].country.european:  # nobody publishes one that has been found
+        return result
     for source, kinds in AGENCY.items():
         roads = pd.read_parquet(RAW / "surface" / f"{source}-{state}.parquet")
         code = roads["surface"].fillna("").str.upper()
@@ -227,7 +235,8 @@ def check(state: str) -> None:
     known, paved = d["known"] & d["road"], d["paved"]
     both = d["tagged"] & d["official"] & d["road"]
     agree = paved == (d["agency"] == "paved")
-    print(f"agency and tag agree on {np.average(agree[both], weights=length[both]):.2f}")
+    if both.any():
+        print(f"agency and tag agree on {np.average(agree[both], weights=length[both]):.2f}")
     chance, weight = held_out(d, known), like_unknown(d)
     for g, cut in enumerate(cuts(d, chance, weight)):
         m = known & (group == g)
@@ -238,6 +247,8 @@ def check(state: str) -> None:
               f"{weight[said & paved].sum() / weight[m & paved].sum():.2f} of the paved is found")  # fmt: skip
     # Is the sample fair? Fit on tags alone, then predict untagged roads an agency knows.
     rows = np.flatnonzero(d["official"] & ~d["tagged"] & d["road"])
+    if len(rows) == 0:
+        return
     guess, truth = fit(d, d["tagged"] & d["road"], rows), d["agency"][rows] == "paved"
     print(f"untagged with an official surface: {length[rows].sum() / 1000:,.0f} km, "
           f"estimate {np.average(guess, weights=length[rows]):.2f} paved, "

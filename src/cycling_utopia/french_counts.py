@@ -1,0 +1,142 @@
+"""Published traffic counts in France: where they are, which road each is on, and how far it holds."""
+
+import heapq
+
+import geopandas as gpd
+import numpy as np
+import osmium
+import pandas as pd
+import shapely
+
+from cycling_utopia.areas import RAW
+from cycling_utopia.country import REGIONS
+from cycling_utopia.traffic import base_class
+
+NEAR_M, SINCE = 30, 2012
+HOLDS_M = 3_000  # how far along its road a count is used, if no junction comes first
+BIG = ("motorway", "trunk", "primary", "secondary", "tertiary")
+
+
+def plain(route: pd.Series) -> pd.Series:
+    """'D 626b' and 'D0626B' are the same road."""
+    text = route.fillna("").str.upper().str.replace(r"[^A-Z0-9]", "", regex=True)
+    return text.str.replace(r"^(R?)([A-Z]+?)0*(\d)", r"\2\3", regex=True)
+
+
+def haute_garonne() -> pd.DataFrame:
+    table = gpd.read_file(RAW / "counts/haute-garonne.geojson")
+    place = table["route"] + "_" + table["prd"].astype(str) + "_" + table["abd"].astype(str)
+    return table.assign(
+        cars=table["tmja_tra"].astype(float), year=table["annee_tra"].astype(float), place=place
+    )
+
+
+def isere() -> pd.DataFrame:
+    """The 2022 map gives counts for sections of road. Each is placed at the section's middle."""
+    table = gpd.read_file(RAW / "counts/isere.geojson")
+    table = table[table["carte_trafic"] == "Carte 2022"].to_crs(REGIONS["isere"].projection)
+    longest = [max(shape.geoms, key=lambda line: line.length) for shape in table.geometry]
+    return table.assign(
+        cars=pd.to_numeric(table["tmja_tv"]), year=pd.to_numeric(table["annee_ref_tv"]),
+        place=table["id"].astype(str), geometry=[line.interpolate(0.5, normalized=True) for line in longest],
+    )  # fmt: skip
+
+
+def pyrenees_atlantiques() -> pd.DataFrame:
+    table = gpd.read_file(RAW / "counts/pyrenees-atlantiques.geojson")
+    return table.rename(columns={"voie": "route"}).assign(
+        cars=pd.to_numeric(table["mja"]), year=pd.to_numeric(table["annee"]),
+        place=table["voie"] + "_" + table["pr"],
+    )  # fmt: skip
+
+
+COUNTS = {
+    "haute-garonne": haute_garonne,
+    "isere": isere,
+    "pyrenees-atlantiques": pyrenees_atlantiques,
+}
+
+
+def sites(region: str) -> gpd.GeoDataFrame:
+    """The latest count since 2012 at each place."""
+    table = COUNTS[region]().to_crs(REGIONS[region].projection)
+    table = table[(table["cars"] > 0) & (table["year"] >= SINCE)]
+    latest = table.sort_values("year").drop_duplicates("place", keep="last")
+    return latest.reset_index(drop=True)[["route", "cars", "year", "place", "geometry"]]
+
+
+def route_numbers(region: str) -> pd.Series:
+    """The `ref` tag of every way that has one."""
+    found = {}
+    for extract in REGIONS[region].extracts or (region,):
+        path = RAW / f"osm-{extract}" / f"{extract}-latest.osm.pbf"
+        source = osmium.FileProcessor(str(path), osmium.osm.WAY)
+        for way in source.with_filter(osmium.filter.KeyFilter("highway")):
+            if ref := way.tags.get("ref"):
+                found[way.id] = ref
+    return pd.Series(found)
+
+
+def match(counts: gpd.GeoDataFrame, streets: pd.DataFrame, refs: pd.Series) -> np.ndarray:
+    """The nearest street with the count's own route number, or -1."""
+    roads = np.flatnonzero(streets["is_road"] & streets["way"].isin(refs.index))
+    names = streets["way"].iloc[roads].map(refs)
+    lines = streets["geometry"].to_numpy()[roads]
+    points = counts.geometry.to_numpy()
+    i, j = shapely.STRtree(lines).query(points, predicate="dwithin", distance=NEAR_M)
+    pairs = pd.DataFrame({"site": i, "road": j, "gap": shapely.distance(points[i], lines[j])})
+    listed = names.iloc[pairs["road"]].str.split(";").reset_index(drop=True).explode()
+    wanted = plain(counts["route"]).iloc[pairs["site"]].reset_index(drop=True)
+    same = plain(listed).eq(wanted.reindex(listed.index)).groupby(level=0).any()
+    best = pairs[same.to_numpy()].sort_values("gap").drop_duplicates("site")
+    result = np.full(len(counts), -1)
+    result[best["site"]] = roads[best["road"]]
+    return result
+
+
+def spread(streets: pd.DataFrame, on: np.ndarray, cars: np.ndarray, refs: pd.Series) -> tuple:
+    """Counts carried along their own roads to the next big junction: cars, and which count.
+
+    `on` is the street each count is on. NaN and -1 where no count reaches.
+    """
+    names = streets["way"].map(refs).fillna("").to_numpy(object)
+    big = base_class(streets["highway"]).isin(BIG).to_numpy() & streets["car_ok"].to_numpy(bool)
+    u, v = streets["u"].to_numpy(), streets["v"].to_numpy()
+    length = streets["length"].to_numpy(float)
+    use = np.flatnonzero((big & streets["is_road"].to_numpy(bool)) | (names != ""))
+    at: dict[int, list[int]] = {}
+    for street in use:
+        at.setdefault(u[street], []).append(street)
+        at.setdefault(v[street], []).append(street)
+    numbers = {street: set(plain(pd.Series(names[street].split(";")))) - {""} for street in use}
+    best = np.full(len(streets), np.inf)
+    owner = np.full(len(streets), -1)
+    for site, start in enumerate(on):
+        own = numbers[start]
+        queue, seen = [(0.0, int(start))], set()
+        while queue:
+            far, street = heapq.heappop(queue)
+            if street in seen:
+                continue
+            seen.add(street)
+            if far < best[street]:
+                best[street], owner[street] = far, site
+            for node in (u[street], v[street]):
+                meets = at[node]
+                if any(big[s] and not numbers[s] & own for s in meets):
+                    continue
+                for other in meets:
+                    step = far + (length[street] + length[other]) / 2
+                    if other not in seen and numbers[other] & own and step <= HOLDS_M:
+                        heapq.heappush(queue, (step, other))
+    return np.where(owner >= 0, np.asarray(cars, float)[owner], np.nan), owner
+
+
+def published(region: str, streets: pd.DataFrame) -> np.ndarray:
+    """Cars a day in both directions on streets that a count reaches, NaN elsewhere."""
+    if region not in COUNTS:
+        return np.full(len(streets), np.nan)
+    counts, refs = sites(region), route_numbers(region)
+    on = match(counts, streets, refs)
+    cars, _ = spread(streets, on[on >= 0], counts["cars"].to_numpy()[on >= 0], refs)
+    return np.where(streets["car_ok"], cars, np.nan)

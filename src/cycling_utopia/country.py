@@ -48,6 +48,7 @@ class Country:
     # Kinds of street whose junctions can be homes: always, and only where people live close by.
     home_streets: frozenset = frozenset({"residential"})
     lived_in_home_streets: frozenset = frozenset()
+    european: bool = False  # which sources to read: europe.py, or download.py
 
 
 UNITED_STATES = Country(
@@ -96,6 +97,7 @@ FRANCE = replace(
     no_access=UNITED_STATES.no_access | {"forestry", "agricultural"},
     home_streets=frozenset({"residential", "living_street"}),
     lived_in_home_streets=frozenset({"unclassified"}),
+    european=True,
 )
 
 
@@ -107,6 +109,7 @@ class Region:
     # to keep, in metres. The box reaches past the region, so rides and car trips can cross its edge.
     extracts: tuple[str, ...] = ()
     box: tuple[float, float, float, float] | None = None
+    department: str | None = None  # homes are only looked for here
 
 
 # Haute-Garonne and 45 km around it, on the French grid.
@@ -125,6 +128,7 @@ REGIONS = {
         2154,
         ("midi-pyrenees", "aquitaine", "languedoc-roussillon", "cataluna", "aragon"),
         HAUTE_GARONNE_BOX,
+        "31",
     ),
     "isere": Region(FRANCE, 2154, ("rhone-alpes", "provence-alpes-cote-d-azur"), ISERE_BOX),
     "pyrenees-atlantiques": Region(

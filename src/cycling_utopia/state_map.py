@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 import shapely
 
-from cycling_utopia import download
+from cycling_utopia import download, europe
 from cycling_utopia.areas import INTERIM, ROOT
 from cycling_utopia.build import PROCESSED
 from cycling_utopia.conditions import seasons
@@ -35,7 +35,7 @@ from cycling_utopia.regions import (
 from cycling_utopia.rides import N_RIDES, RideFinder
 from cycling_utopia.score import RIDE_MIX, WEIGHTS, WORTH_RIDING
 from cycling_utopia.search import CELL_WIDTH_M, GRAVEL, MORE_RIDES, SAVED_RIDES, roads_near
-from cycling_utopia.state import state_weather
+from cycling_utopia.state import daily_weather
 
 PARTS = list(WEIGHTS)
 VIEWS = {
@@ -75,15 +75,27 @@ def weather_text(days: float, share: float, month: int) -> str:
     )
 
 
+def home_heights(state: str, cells: pd.DataFrame) -> np.ndarray:
+    """The middle height of each cell's homes."""
+    folder = INTERIM / state
+    homes = pd.read_parquet(folder / "homes.parquet")
+    z = pd.read_parquet(folder / "ready-nodes.parquet", columns=["z"])["z"].to_numpy()
+    middle = homes.assign(z=z[homes["node"]]).groupby(["q", "r"])["z"].median()
+    return middle.loc[list(zip(cells["q"], cells["r"], strict=True))].to_numpy()
+
+
 def cell_weather(state: str, best: pd.DataFrame) -> list[str]:
     """Words for the weather in the middle of each cell."""
     lon, lat = to_plane(state).transform(best["x"], best["y"], direction="INVERSE")
     pad = 0.1
-    weather = state_weather((min(lon) - pad, min(lat) - pad, max(lon) + pad, max(lat) + pad))
+    weather = daily_weather(state, (min(lon) - pad, min(lat) - pad, max(lon) + pad, max(lat) + pad))
     grid = weather["pr"]
     row = np.abs(np.subtract.outer(lat, grid["lat"])).argmin(axis=1)
     col = np.abs(np.subtract.outer(lon, grid["lon"])).argmin(axis=1)
     rain, high, low = (weather[v]["values"][:, row, col] for v in ("pr", "tmmx", "tmmn"))
+    if "height" in weather:  # move temperatures to where the homes are
+        above = home_heights(state, best) - weather["height"][row, col]
+        high, low = high - above * europe.COLDER_PER_M, low - above * europe.COLDER_PER_M
     found = seasons(rain, high, low, f"{download.YEARS[0]}-01-01")
     known = ~np.isnan(rain).any(axis=0)
     texts = [weather_text(*values) for values in zip(*found, strict=True)]

@@ -7,100 +7,21 @@ Run after state_roads.py:
 
 import sys
 
-import geopandas as gpd
 import numpy as np
-import osmium
 import pandas as pd
 import shapely
 
-from cycling_utopia.areas import INTERIM, RAW
+from cycling_utopia.areas import INTERIM
 from cycling_utopia.country import REGIONS
+from cycling_utopia.french_counts import match, route_numbers, sites
 from cycling_utopia.state import add_people_and_trips, load_roads
 from cycling_utopia.traffic import FLOW_RANGE, LEVELS, base_class, table_traffic
 
-NEAR_M, SINCE = 30, 2012
 MINOR = ("tertiary", "unclassified", "residential")
 SQUARE_M, FOLDS = 10_000, 5
 TRIP_FACTORS = (0.25, 0.35, 0.5, 0.7, 1, 1.4, 2)
 TABLE_FACTORS = np.geomspace(0.2, 5, 97)
 FEWEST_SITES = 20
-
-
-def plain(route: pd.Series) -> pd.Series:
-    """'D 626b' and 'D0626B' are the same road."""
-    text = route.fillna("").str.upper().str.replace(r"[^A-Z0-9]", "", regex=True)
-    return text.str.replace(r"^(R?)([A-Z]+?)0*(\d)", r"\2\3", regex=True)
-
-
-def haute_garonne() -> pd.DataFrame:
-    table = gpd.read_file(RAW / "counts/haute-garonne.geojson")
-    place = table["route"] + "_" + table["prd"].astype(str) + "_" + table["abd"].astype(str)
-    return table.assign(
-        cars=table["tmja_tra"].astype(float), year=table["annee_tra"].astype(float), place=place
-    )
-
-
-def isere() -> pd.DataFrame:
-    """The 2022 map gives counts for sections of road. Each is placed at the section's middle."""
-    table = gpd.read_file(RAW / "counts/isere.geojson")
-    table = table[table["carte_trafic"] == "Carte 2022"].to_crs(REGIONS["isere"].projection)
-    longest = [max(shape.geoms, key=lambda line: line.length) for shape in table.geometry]
-    return table.assign(
-        cars=pd.to_numeric(table["tmja_tv"]), year=pd.to_numeric(table["annee_ref_tv"]),
-        place=table["id"].astype(str), geometry=[line.interpolate(0.5, normalized=True) for line in longest],
-    )  # fmt: skip
-
-
-def pyrenees_atlantiques() -> pd.DataFrame:
-    table = gpd.read_file(RAW / "counts/pyrenees-atlantiques.geojson")
-    return table.rename(columns={"voie": "route"}).assign(
-        cars=pd.to_numeric(table["mja"]), year=pd.to_numeric(table["annee"]),
-        place=table["voie"] + "_" + table["pr"],
-    )  # fmt: skip
-
-
-COUNTS = {
-    "haute-garonne": haute_garonne,
-    "isere": isere,
-    "pyrenees-atlantiques": pyrenees_atlantiques,
-}
-
-
-def sites(region: str) -> gpd.GeoDataFrame:
-    """The latest count since 2012 at each place."""
-    table = COUNTS[region]().to_crs(REGIONS[region].projection)
-    table = table[(table["cars"] > 0) & (table["year"] >= SINCE)]
-    latest = table.sort_values("year").drop_duplicates("place", keep="last")
-    return latest.reset_index(drop=True)[["route", "cars", "year", "place", "geometry"]]
-
-
-def route_numbers(region: str) -> pd.Series:
-    """The `ref` tag of every way that has one."""
-    found = {}
-    for extract in REGIONS[region].extracts or (region,):
-        path = RAW / f"osm-{extract}" / f"{extract}-latest.osm.pbf"
-        source = osmium.FileProcessor(str(path), osmium.osm.WAY)
-        for way in source.with_filter(osmium.filter.KeyFilter("highway")):
-            if ref := way.tags.get("ref"):
-                found[way.id] = ref
-    return pd.Series(found)
-
-
-def match(counts: gpd.GeoDataFrame, streets: pd.DataFrame, refs: pd.Series) -> np.ndarray:
-    """The nearest street with the count's own route number, or -1."""
-    roads = np.flatnonzero(streets["is_road"] & streets["way"].isin(refs.index))
-    names = streets["way"].iloc[roads].map(refs)
-    lines = streets["geometry"].to_numpy()[roads]
-    points = counts.geometry.to_numpy()
-    i, j = shapely.STRtree(lines).query(points, predicate="dwithin", distance=NEAR_M)
-    pairs = pd.DataFrame({"site": i, "road": j, "gap": shapely.distance(points[i], lines[j])})
-    listed = names.iloc[pairs["road"]].str.split(";").reset_index(drop=True).explode()
-    wanted = plain(counts["route"]).iloc[pairs["site"]].reset_index(drop=True)
-    same = plain(listed).eq(wanted.reindex(listed.index)).groupby(level=0).any()
-    best = pairs[same.to_numpy()].sort_values("gap").drop_duplicates("site")
-    result = np.full(len(counts), -1)
-    result[best["site"]] = roads[best["road"]]
-    return result
 
 
 def verdict(estimate: np.ndarray, cars: np.ndarray) -> dict:

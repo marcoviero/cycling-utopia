@@ -1,0 +1,68 @@
+import numpy as np
+import pandas as pd
+import pytest
+import shapely
+
+from cycling_utopia import europe
+from cycling_utopia.conditions import good_days
+from cycling_utopia.french_counts import spread
+
+
+def test_land_gets_the_american_code_that_means_the_same():
+    sealed = np.array([90.0, 80, 60, 20, 0.5, 0.5, np.nan, 0])
+    natural = np.array([1.0, 0, 1, 1, 1, 0, 1, np.nan])
+    assert europe.land_codes(sealed, natural).tolist() == [24, 24, 23, 82, 71, 82, 250, 250]
+
+
+def test_a_hole_in_a_density_stays_a_hole_when_averaged():
+    data = np.full((3, 6), 10.0)
+    data[0, 0] = np.nan
+    assert np.isnan(europe.averaged(data, 3)[0, 0]) and europe.averaged(data, 3)[0, 1] == 10
+
+
+def test_spanish_text_grids_are_read_with_their_decimals():
+    text = b"--wcs\r\nContent-ID: a\r\n\r\nncols 2\r\nnrows 2\r\nxllcorner 100\r\nyllcorner 50\r\n"
+    text += b"cellsize 10\r\nNODATA_value -9999\r\n1.25 2.5\r\n-9999 4.0\r\n--wcs--"
+    data, left, top, step = europe.read_text_grid(text)
+    assert (left, top, step) == (100, 70, 10)
+    np.testing.assert_allclose(data, [[1.25, 2.5], [np.nan, 4]])
+
+
+def weather(height: float) -> dict:
+    days = 3653
+    season = -10 * np.cos(np.arange(days) * 2 * np.pi / 365.25)[:, None, None]
+    grid = {"lat": np.array([45.0]), "lon": np.array([5.0])}
+    return {
+        "pr": grid | {"values": np.zeros((days, 1, 1))},
+        "tmmx": grid | {"values": 288 + season},
+        "tmmn": grid | {"values": 278 + season},
+        "height": np.array([[height]]),
+    }
+
+
+def test_weather_at_the_cells_own_height_is_not_changed():
+    data = weather(1_000)
+    found = europe.weather_at_height([9e5], [6.4e6], [1_000], 2154, data, "2016-01-01")
+    own = good_days(*(data[v]["values"] for v in ("pr", "tmmx", "tmmn")), "2016-01-01")
+    assert found[0] == pytest.approx(own[0, 0])
+
+
+def test_a_valley_home_is_warmer_than_its_mountain_cell():
+    low, high = europe.weather_at_height(
+        [9e5] * 2, [6.4e6] * 2, [300, 1_800], 2154, weather(1_000), "2016-01-01"
+    )
+    assert low > high
+
+
+def test_a_count_follows_its_road_and_stops_at_a_big_junction():
+    # D1 runs 0-1-2-3 with the count on its first street. A lane joins at 1, D2 crosses at 2.
+    streets = pd.DataFrame({
+        "way": [1, 1, 2, 3, 4], "u": [0, 1, 2, 1, 2], "v": [1, 2, 3, 4, 5],
+        "highway": ["tertiary", "tertiary", "tertiary", "unclassified", "secondary"],
+        "length": 500.0, "car_ok": True, "is_road": True,
+        "geometry": [shapely.LineString([(0, 0), (1, 0)])] * 5,
+    })  # fmt: skip
+    refs = pd.Series({1: "D 1", 2: "D 1", 4: "D 2"})
+    cars, owner = spread(streets, np.array([0]), np.array([800.0]), refs)
+    np.testing.assert_allclose(cars, [800, 800, np.nan, np.nan, np.nan])
+    assert owner.tolist() == [0, 0, -1, -1, -1]

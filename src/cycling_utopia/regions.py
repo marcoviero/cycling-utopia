@@ -13,8 +13,9 @@ from pyproj import Transformer
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
-from cycling_utopia.areas import INTERIM, ROOT
+from cycling_utopia.areas import INTERIM, RAW, ROOT
 from cycling_utopia.build import PROCESSED
+from cycling_utopia.country import REGIONS
 from cycling_utopia.search import GRAVEL, LIVED_IN_PEOPLE, summary
 from cycling_utopia.state_roads import PROJECTION
 
@@ -35,6 +36,12 @@ def to_plane(state: str) -> Transformer:
 
 def nearest_town(state: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     """The town each point is nearest to, preferring real towns to census-designated ones."""
+    if code := REGIONS[state].department:
+        towns = pd.read_json(RAW / f"france/communes-{code}.json")
+        at = np.array([place["coordinates"] for place in towns["centre"]])
+        tx, ty = to_plane(state).transform(*at.T)
+        distance = np.hypot(np.subtract.outer(x, tx), np.subtract.outer(y, ty))
+        return towns["nom"].to_numpy()[distance.argmin(axis=1)]
     towns = pd.read_csv(CENSUS / f"places{STATE_CODE[state]}.txt", sep="\t")
     towns.columns = towns.columns.str.strip()
     kind = r" (city|town|CDP|County|(County )?(unified|consolidated) government)( \(balance\))?$"
@@ -155,7 +162,7 @@ def found_by_chance(cells: pd.DataFrame, best: pd.DataFrame) -> float:
 
 
 def main(state: str) -> None:
-    for name, row in income_check(state).items():
+    for name, row in (income_check(state) if state in STATE_CODE else {}).items():
         print("income,", name, {k: round(v, 2) for k, v in row.items()})
     for pass_name, people in RANKINGS.items():
         if not (PROCESSED / state / pass_name).exists():
