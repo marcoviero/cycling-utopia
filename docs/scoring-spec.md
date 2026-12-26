@@ -489,3 +489,4 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - On pavement, 40 km no longer count as paved. Around St. Helens the best cell where people live goes from 0.71 to 0.68, and one nearby cell from 0.79 to 0.70 everywhere.
   - With gravel, 1,293 km of very rough road no longer count at all. Fort Klamath (0.75 to 0.62) and Bonanza (0.72 to 0.63) lose the most, but neither was ranked. Two cells near Rocky Point (181st and 212th) leave the ranking.
   - Every state's results on the page now follow the same rules.
+- 2026-12-25: **gravel is paused**, as the author chose: it is an afterthought and doesn't justify the computing time. Oregon keeps its gravel lists. California's rough gravel pass stopped partway, and its finished cells are kept. Georgia and Washington have none.
