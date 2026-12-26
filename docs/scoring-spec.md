@@ -564,3 +564,10 @@ A failed check is recorded and shown to the author before anything is ranked. Th
   - **Busy roads are the weak spot.** Ignoring speed, and taking 5,000 cars a day in the country and 1,500 in town as the most that feels easy, 23 of Isère's 75 busy minor sites are estimated as easy, and 1 of 5 in Pyrénées-Atlantiques. On bigger roads it is 48 of 374 and 34 of 101. Published counts replace the estimate where there are any.
   - **The smallest roads are still untested.** Unclassified and residential roads have 11 sites in Isère and 1 in Pyrénées-Atlantiques. Isère's 6 residential sites give 1.92; the rest are too few to report.
   - Haute-Garonne with the final settings gives 1.80 and a lean of 1.00, but on the counts the settings were fitted to. The fair figure stays 1.87.
+- 2026-12-26: **choices the plan for France left open,** written before any of these layers was used.
+  - **Natural land** comes from CORINE Land Cover 2018. Like NLCD, it keeps pasture and crops apart from natural grassland. Natural means its forests, natural grassland, moors, scrub, bare land, wetlands and water. Pasture, crops, mixed farmland and city parks don't count. As in NLCD, where a road or a yard makes a cell "developed", a 30 m cell with at least 1% of its ground sealed isn't natural. CORINE misses patches under 25 hectares, so small woods count only through tree cover.
+  - Check 4 gets a third part: at the same 100 points, the average share of natural land is within 10 points of the photos'.
+  - **Elevation in Spain** comes from the national 5 m bare-ground model (CC BY 4.0), sampled every 10 m like the French one. It is only used where the French one has nothing.
+  - **Published counts on French roads** are points, not sections. A count is used along its own road, by route number, up to 3 km away, and no further than the first junction with another tertiary or bigger road. Where two reach a street, the nearer one wins. Only counts since 2012 are used.
+  - **Ranked cells** are those with homes in Haute-Garonne. Rides may use every road in the box.
+  - The income check isn't run in France. It never changed a score.
