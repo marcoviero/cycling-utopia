@@ -157,3 +157,10 @@ Expected size of the pilot: a few GB on disk and under 10 GB of memory. At the 2
 3. May homes in Europe also be on living streets, and on unclassified roads where people live close by? US rules would stay as they are.
 4. May rides cross into Spain? Proposed: yes, with homes only in France.
 5. Expected places in France and Italy, good and bad, before scoring.
+
+## Update, 2026-12-26: the account sources work
+
+- **E-OBS_EU** (version 34, CC BY 4.0) downloads from the Climate Data Store. Only its height grid was fetched so far. Luchon's cell averages 1,448 m, far above the town in its valley, so the height adjustment matters.
+- **Tree Cover Density and Imperviousness Density**, 10 m, 2021, download from WEkEO as squares of 100 km, 14 to 29 MB each. The center of Toulouse is 98% paved with no trees, and Bouconne forest is 86% trees and 0% paved.
+- WEkEO reported a limit of 500 requests. The period it covers wasn't stated. The pilot needs a handful, whole countries need a few hundred.
+- Neither file declares a "no data" value, so the check for holes has to know their codes. As they are, a hole would pass unnoticed.
