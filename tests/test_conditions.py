@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 import shapely
 
-from cycling_utopia.conditions import car_speed, good_days, turning
+from cycling_utopia.conditions import car_speed, good_days, turning, typical_limits
 from cycling_utopia.connectors import RidingNetwork
 from cycling_utopia.network import Network
 
@@ -66,3 +66,13 @@ def test_a_terrible_summer_costs_more_than_the_year_shows():
         (np.arange(n) % 4 == 0)[:, None], 312.0, 298.0
     )  # as many hot days, spread out
     assert good_days(dry, spread, cool, "2016-01-01")[0] > 0.9
+
+
+def test_limits_by_length_follow_the_open_road_and_not_the_villages():
+    # Forty short village streets at 30 mph, and thirty long ones at 50.
+    streets = pd.DataFrame({
+        "highway": "secondary", "urban": False,
+        "speed_mph": [30.0] * 40 + [50.0] * 30, "length": [50.0] * 40 + [500.0] * 30,
+    })  # fmt: skip
+    assert typical_limits(streets)["secondary"][0] == 30
+    assert typical_limits(streets, by_length=True)["secondary"][0] == 50

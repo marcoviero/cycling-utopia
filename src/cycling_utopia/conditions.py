@@ -27,19 +27,32 @@ def turning(lines: np.ndarray) -> np.ndarray:
     return np.bincount(owner[1:][same], bend[same], minlength=len(lines))
 
 
-def typical_limits(streets: pd.DataFrame) -> dict[str, tuple[int, int]]:
-    """Middle mapped limit in mph by class: in the country, in town. For country.py."""
+def typical_limits(streets: pd.DataFrame, by_length: bool = False) -> dict[str, tuple[int, int]]:
+    """Middle mapped limit in mph by class: in the country, in town. For country.py.
+
+    With `by_length`, country roads count by their length, so that many short streets in villages
+    don't outweigh the open road between them.
+    """
     mapped = streets[streets["speed_mph"].notna()]
     kind = mapped["highway"].str.removesuffix("_link")
     result, below = {}, (None, None)
     for name in reversed(LIMIT_CLASSES):
-        groups = [mapped.loc[(kind == name) & (mapped["urban"] == town)] for town in (False, True)]
-        below = tuple(
-            round(float(group["speed_mph"].median())) if len(group) >= FEWEST_LIMITS else value
-            for group, value in zip(groups, below, strict=True)
-        )
-        result[name] = below
+        limits = []
+        for town, value in zip((False, True), below, strict=True):
+            group = mapped[(kind == name) & (mapped["urban"] == town)]
+            if len(group) >= FEWEST_LIMITS:
+                value = middle(group, by_length and not town)
+            limits.append(value)
+        below = result[name] = tuple(limits)
     return dict(reversed(result.items()))
+
+
+def middle(streets: pd.DataFrame, by_length: bool) -> int:
+    if not by_length:
+        return round(float(streets["speed_mph"].median()))
+    streets = streets.sort_values("speed_mph")
+    along = streets["length"].cumsum().to_numpy()
+    return round(float(streets["speed_mph"].iloc[np.searchsorted(along, along[-1] / 2)]))
 
 
 def car_speed(

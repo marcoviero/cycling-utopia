@@ -63,11 +63,35 @@ UNITED_STATES = Country(
     other_limit=25,
 )  # fmt: skip
 
-# Starts from the American traffic figures on purpose: the first check asks how wrong they are.
+
+def scaled(table: dict, factors: dict[str, float]) -> dict:
+    """A traffic table with some classes multiplied. Low, middle and high move together."""
+    return {
+        kind: tuple(round(cars * factors.get(kind, 1)) for cars in levels)
+        for kind, levels in table.items()
+    }
+
+
+# Traffic settings fitted to counts in Haute-Garonne. See "France and Italy" in the spec.
 FRANCE = replace(
     UNITED_STATES,
     name="France",
-    typical_limit=None,
+    town_traffic=scaled(UNITED_STATES_TOWN, {"primary": 0.42, "secondary": 0.31, "tertiary": 0.39}),
+    country_traffic=scaled(
+        UNITED_STATES_OPEN_COUNTRY,
+        {"primary": 0.74, "secondary": 0.45, "tertiary": 0.20, "unclassified": 1.31},
+    ),
+    car_trips_per_person=1.75,
+    # Middle mapped limits in Haute-Garonne. Country roads count by length.
+    typical_limit={
+        "motorway": (81, 56),
+        "trunk": (68, 43),
+        "primary": (50, 31),
+        "secondary": (50, 31),
+        "tertiary": (50, 19),
+        "unclassified": (31, 19),
+    },
+    other_limit=19,
     no_cars=UNITED_STATES.no_cars | {"permit", "official", "forestry", "agricultural"},
     no_access=UNITED_STATES.no_access | {"forestry", "agricultural"},
     home_streets=frozenset({"residential", "living_street"}),
@@ -87,6 +111,9 @@ class Region:
 
 # Haute-Garonne and 45 km around it, on the French grid.
 HAUTE_GARONNE_BOX = (446_000, 6_134_000, 668_000, 6_360_000)
+# The two departments kept aside to test the traffic settings, with the same margin.
+ISERE_BOX = (791_000, 6_358_000, 1_010_000, 6_579_000)
+PYRENEES_ATLANTIQUES_BOX = (267_000, 6_148_000, 504_000, 6_329_000)
 
 REGIONS = {
     "california": Region(UNITED_STATES, 3310),
@@ -99,6 +126,11 @@ REGIONS = {
         ("midi-pyrenees", "aquitaine", "languedoc-roussillon", "cataluna", "aragon"),
         HAUTE_GARONNE_BOX,
     ),
-    "isere": Region(FRANCE, 2154),
-    "pyrenees-atlantiques": Region(FRANCE, 2154),
+    "isere": Region(FRANCE, 2154, ("rhone-alpes", "provence-alpes-cote-d-azur"), ISERE_BOX),
+    "pyrenees-atlantiques": Region(
+        FRANCE,
+        2154,
+        ("aquitaine", "midi-pyrenees", "navarra", "pais-vasco", "aragon"),
+        PYRENEES_ATLANTIQUES_BOX,
+    ),
 }

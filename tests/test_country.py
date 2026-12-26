@@ -1,6 +1,7 @@
 """Other countries may differ from the United States. The United States must not change."""
 
 import hashlib
+from dataclasses import replace
 from itertools import product
 
 import numpy as np
@@ -72,10 +73,17 @@ def test_french_roads_that_need_a_permit_carry_no_cars():
     assert (before["car_ok"] == after["car_ok"])[ordinary].all()
 
 
+def test_french_traffic_is_lower_and_leaves_the_american_table_alone():
+    kinds = {"highway": ["primary", "tertiary", "unclassified", "motorway"]}
+    streets = pd.DataFrame(kinds).assign(urban=False, lanes=np.nan, speed_mph=np.nan)
+    assert table_traffic(streets, FRANCE)["middle"].tolist() == [4_440, 180, 328, 35_000]
+    assert table_traffic(streets)["middle"].tolist() == [6_000, 900, 250, 35_000]
+
+
 def test_unmeasured_speed_limits_stop_the_run():
     streets = every_street()
     with pytest.raises(ValueError, match="France"):
-        car_speed(streets, np.full(len(streets), None), FRANCE)
+        car_speed(streets, np.full(len(streets), None), replace(FRANCE, typical_limit=None))
 
 
 @pytest.mark.parametrize(("people", "found"), [(60, True), (10, False)])

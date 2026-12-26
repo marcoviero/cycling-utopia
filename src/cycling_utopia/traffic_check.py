@@ -2,7 +2,7 @@
 
 Run after state_roads.py:
   uv run python -m cycling_utopia.traffic_check haute-garonne        how good the estimate is
-  uv run python -m cycling_utopia.traffic_check haute-garonne fit    settings that would do better
+  uv run python -m cycling_utopia.traffic_check haute-garonne fit    factors on the current settings
 """
 
 import sys
@@ -40,7 +40,30 @@ def haute_garonne() -> pd.DataFrame:
     )
 
 
-COUNTS = {"haute-garonne": haute_garonne}
+def isere() -> pd.DataFrame:
+    """The 2022 map gives counts for sections of road. Each is placed at the section's middle."""
+    table = gpd.read_file(RAW / "counts/isere.geojson")
+    table = table[table["carte_trafic"] == "Carte 2022"].to_crs(REGIONS["isere"].projection)
+    longest = [max(shape.geoms, key=lambda line: line.length) for shape in table.geometry]
+    return table.assign(
+        cars=pd.to_numeric(table["tmja_tv"]), year=pd.to_numeric(table["annee_ref_tv"]),
+        place=table["id"].astype(str), geometry=[line.interpolate(0.5, True) for line in longest],
+    )  # fmt: skip
+
+
+def pyrenees_atlantiques() -> pd.DataFrame:
+    table = gpd.read_file(RAW / "counts/pyrenees-atlantiques.geojson")
+    return table.rename(columns={"voie": "route"}).assign(
+        cars=pd.to_numeric(table["mja"]), year=pd.to_numeric(table["annee"]),
+        place=table["voie"] + "_" + table["pr"],
+    )  # fmt: skip
+
+
+COUNTS = {
+    "haute-garonne": haute_garonne,
+    "isere": isere,
+    "pyrenees-atlantiques": pyrenees_atlantiques,
+}
 
 
 def sites(region: str) -> gpd.GeoDataFrame:
