@@ -1,0 +1,3 @@
+place,lat,lon,expected
+Tuscany,,,high
+Castelli Romani,41.75,12.70,high?

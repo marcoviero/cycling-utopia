@@ -273,6 +273,46 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
 3. **It isn't just a map of wealth.** Report the rank correlation between cell scores and median household income. Above 0.5 needs explaining before publishing.
 4. **The author's expectations.** Places the author expects to rank high and low are recorded before the author sees any ranking. This is a check only and changes no rule.
 
+## France and Italy
+
+Written before any traffic estimate was compared with a European count, and before anything there was scored. [europe-feasibility.md](europe-feasibility.md) has the evidence behind it. The ride search, weights and scoring rules are the ones above, unchanged. Only what describes a country may differ, and it lives in `country.py`.
+
+**Pilot:** Haute-Garonne. **Kept aside:** Isère and Pyrénées-Atlantiques (around Pau). Their counts are used once, after the French settings are fixed. If the settings change after that, they are no longer kept aside, and the results must say so. How many counts each has, and Isère's middle count, were already seen.
+
+### What differs from the US
+
+| | France |
+| --- | --- |
+| Homes | Junctions on residential streets and living streets, and on unclassified roads where at least 50 people live within 300 m. The author agreed to widen the rule. The 50 and 300 are judgments |
+| Roads closed to cars | Also `motor_vehicle` of permit, official, forestry or agricultural |
+| Private roads | Also `access` of forestry or agricultural |
+| Typical speed limits | Medians of the mapped ones in the pilot, by class, in the country and in town, as was done in California. Until they are measured the run stops |
+| Traffic | Starts from the US table. See the first check |
+| Weather | E-OBS_EU, with temperature moved to the home's height at 6.5°C per 1,000 m |
+| Elevation | IGN bare-ground model, sampled every 10 m |
+| Trees, paved land | Copernicus tree cover and imperviousness densities, averaged to 30 m. At least 50% and 80% paved stand for NLCD 23 and 24 |
+| Borders | Rides may cross into Spain. Homes are only in France, and only French cells are ranked |
+
+### Checks and pass marks
+
+The *typical error* of a traffic estimate is the factor that half of the sites stay within, up or down. Its *lean* is the middle ratio of estimate to count. Only the estimate is tested, never a road's own count. The latest count since 2012 is used at each site, and minor roads are tertiary and smaller.
+
+1. **Traffic on minor roads, Haute-Garonne.** Typical error at most 1.8 and lean between 0.75 and 1.33. The US settings are tried first and kept if they pass. If they fail, French ones are fitted, holding out whole 10 km squares in five groups, and must pass on the squares held out.
+2. **The same settings in Isère and Pyrénées-Atlantiques.** Typical error at most 2.0 and lean between 0.67 and 1.5 in each. Failing in either means the settings don't travel, and no other region is scored without a new decision.
+   - Sites on unclassified and residential roads are reported separately. There are too few to pass or fail.
+3. **Surface.** As in version 10: at least 90% of the small country road length called paved is, and at least 60% of what is paved is found, on 10 km squares held out.
+4. **Trees and paved land.** 100 random points along roads in the pilot, judged from IGN aerial photos before seeing the layers. The average tree share is within 10 points of the photos', and at least 80% of points get the right answer to "at least half paved?".
+5. **Climbing.** On three 10 km squares, metres climbed per km within 5% of what a 5 m bare-ground model gives.
+6. **Weather.** Typical error at most 0.06 in the weather score at stations in the pilot with at least 97% of days recorded, and an average difference within 0.03.
+7. **Homes.** At least 95% of communes with 200 people or more, and 75% of smaller ones, have three possible homes within 1.5 km of their center.
+8. **Missing data.** The build stops above 0.1% of a block's streets, as in the US.
+9. **The first pass doesn't lose good places.** The check on 150 random cells, as in the US. The pilot has so few cells that nearly all may be scored in full anyway.
+10. **The author's expectations**, in `docs/expected-italy.csv`, are a check only and change no rule. There are none for France yet, and no low ones.
+
+A failed check is recorded and shown to the author before anything is ranked. The marks are judgments. The 1.8 is what the first estimates managed against Los Angeles counts.
+
+**Not checkable with what has been found:** traffic on lanes and residential streets, on small Italian roads, and in Spain; how complete signals and stop signs are; and passes closed in winter.
+
 ## Change log
 
 - 2026-12-21: first version, before any real data was downloaded.
@@ -491,3 +531,6 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - Every state's results on the page now follow the same rules.
 - 2026-12-25: **gravel is paused**, as the author chose: it is an afterthought and doesn't justify the computing time. Oregon keeps its gravel lists. California's rough gravel pass stopped partway, and its finished cells are kept. Georgia and Washington have none.
 - 2026-12-26: **France and Italy, feasibility tested,** in [europe-feasibility.md](europe-feasibility.md). Nothing was scored and no rule changed. ESA WorldCover and Copernicus GLO-30 fail as direct replacements: on the same US streets they raise the scenery score (0.60 to 0.88 in Atlanta) and climbing (by about 30%). The traffic estimate has not been compared with French counts, so that its pass marks can be written first.
+- 2026-12-26: **the author agreed to the pilot in Haute-Garonne**, a wider rule for homes in Europe, and rides that cross into Spain. They asked for Pau as a second area kept aside. The checks above were written after that, before any estimate was compared with a count.
+  - The author's expectations for Italy: Tuscany "was incredible", and the Castelli Romani outside Rome were "also great but that was 20 years ago (might be busier now)". They were not asked which part of Tuscany yet, so it has no coordinates. No place in France, and no bad place, has been named.
+- 2026-12-26: **what differs between countries moved to `country.py`**, with the US as the default. US results are unchanged: Oregon's 716,000 ways and 1.02 million streets give the same tags, table traffic, car speeds and 110,372 possible homes as the old code, and car trips are the same in the three 25 km squares compared. Rides weren't searched again, because that code didn't change.
