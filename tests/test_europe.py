@@ -66,3 +66,23 @@ def test_a_count_follows_its_road_and_stops_at_a_big_junction():
     cars, owner = spread(streets, np.array([0]), np.array([800.0]), refs)
     np.testing.assert_allclose(cars, [800, 800, np.nan, np.nan, np.nan])
     assert owner.tolist() == [0, 0, -1, -1, -1]
+
+
+def test_only_a_gap_in_corine_near_andorra_is_andorra(tmp_path, monkeypatch):
+    from rasterio.transform import from_origin
+
+    # Class 23 in the west half of a map around Andorra, and nothing in the east half.
+    codes = np.zeros((400, 400), "uint8")
+    codes[:, :200] = 23
+    path = tmp_path / "copernicus/corine/X_CLC2018.tif"
+    x, y = 3_620_000, 2_220_000
+    europe.saved(path, codes, from_origin(x - 40_000, y + 40_000, 200, 200), 3035, 0)
+    monkeypatch.setattr(europe, "RAW", tmp_path)
+    to_french = europe.Transformer.from_crs(4326, 2154, always_xy=True)
+    px, py = to_french.transform(np.array([1.45, 1.6, 0.6]), np.array([42.5, 42.55, 42.8]))
+    col = [
+        int((v - (x - 40_000)) / 200)
+        for v in europe.Transformer.from_crs(2154, 3035, always_xy=True).transform(px, py)[0]
+    ]
+    expected = [0 <= c < 400 and codes[0, c] == 0 for c in col[:2]] + [False]
+    assert europe.in_andorra(px, py, 2154).tolist() == expected and any(expected)

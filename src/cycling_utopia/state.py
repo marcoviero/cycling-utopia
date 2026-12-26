@@ -215,7 +215,9 @@ def measure_blocks(state: str, network: Network) -> None:
 
 
 def abroad(state: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """Which points are in Mexico or Canada. Road extracts run a little past the border."""
+    """Which points are in Mexico, Canada or Andorra. Road extracts run past the border."""
+    if REGIONS[state].country.european:
+        return europe.in_andorra(x, y, PROJECTION[state])
     if state not in BORDER:
         return np.zeros(len(x), bool)
     code, south, north = BORDER[state]

@@ -283,14 +283,14 @@ Written before any traffic estimate was compared with a European count, and befo
 
 | | France |
 | --- | --- |
-| Homes | Junctions on residential streets and living streets, and on unclassified roads where at least 50 people live within 300 m. The author agreed to widen the rule. The 50 and 300 are judgments |
+| Homes | Junctions on residential streets and living streets, and on unclassified roads where at least 10 people live within 300 m. The author agreed to widen the rule, and to 10 after 50 failed check 7 |
 | Roads closed to cars | Also `motor_vehicle` of permit, official, forestry or agricultural |
 | Private roads | Also `access` of forestry or agricultural |
 | Typical speed limits | Medians of the mapped ones in the pilot, by class, in the country and in town, as was done in California. Until they are measured the run stops |
 | Traffic | Starts from the US table. See the first check |
 | Weather | E-OBS_EU, with temperature moved to the home's height at 6.5°C per 1,000 m |
 | Elevation | IGN bare-ground model, sampled every 10 m |
-| Trees, paved land | Copernicus tree cover and imperviousness densities, averaged to 30 m. At least 50% and 80% paved stand for NLCD 23 and 24 |
+| Trees, paved land | Copernicus tree cover and imperviousness densities, averaged to 30 m. At least 50% and 80% paved stand for NLCD 23 and 24. Natural land from CORINE 2018 |
 | Borders | Rides may cross into Spain. Homes are only in France, and only French cells are ranked |
 
 ### Checks and pass marks
@@ -587,3 +587,5 @@ A failed check is recorded and shown to the author before anything is ranked. Th
 - 2026-12-26: **homes fail check 7 with the cut-off of 50 people within 300 m.** 94.9% of Haute-Garonne's 395 communes with 200 people or more have three possible homes (limit 95%), and 57.1% of the 191 smaller ones (limit 75%).
   - Other cut-offs were measured, none adopted. At least 20 people: 98.0% and 75.4%. At least 10: 98.5% and 84.3%, with 290 cells to score instead of 247. No cut-off: 99.0% and 92.7%.
   - The 50 was Claude's judgment, not the author's. The author decides on a new one.
+- 2026-12-26: **the author decided both open questions.** The tree and natural-land layers are used as they are for the pilot, although they fail check 4. They need another look before French scores are compared with American ones. The cut-off for homes on lanes is now 10 people within 300 m, which passes in Haute-Garonne (98.5% and 84.3%), where it was chosen, and in Isère (97.4% and 82.1%), where it wasn't.
+- 2026-12-26: **CORINE for the pilot is put together from the French and Spanish mapping agencies,** because WEkEO's server fails on that file. It is the same map. France gives its shapes. Spain's is read from the standard colors of its map service, and 60 of 60 point queries gave the same class. Where both cover a cell the French one is used, and gaps of up to 120 m along the border take the nearest class. Andorra isn't in CORINE, so its 106 streets in the box are closed to rides.

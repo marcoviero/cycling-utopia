@@ -86,7 +86,7 @@ def test_unmeasured_speed_limits_stop_the_run():
         car_speed(streets, np.full(len(streets), None), replace(FRANCE, typical_limit=None))
 
 
-@pytest.mark.parametrize(("people", "found"), [(60, True), (10, False)])
+@pytest.mark.parametrize(("people", "found"), [(12, True), (8, False)])
 def test_a_french_lane_has_homes_only_where_people_live(people, found):
     around = [(100, 0), (0, 100), (-100, 0)]
     nodes = pd.DataFrame([(0, 0), *around], columns=["x", "y"]).assign(population=[0, people, 0, 0])

@@ -2,7 +2,8 @@
 
 Fetch once by hand, into data/raw. The spec's "France and Italy" section says why each was chosen.
   eobs/         daily E-OBS_EU and its heights, from the Copernicus Climate Data Store
-  copernicus/   tree cover and imperviousness densities 2021, and CORINE 2018, from WEkEO
+  copernicus/   tree cover and imperviousness densities 2021, from WEkEO, and CORINE 2018, from
+                the French and Spanish mapping agencies, with its raster's class numbers
   counts/       departments' published traffic counts
 Elevation is fetched block by block, as in the US.
 """
@@ -47,6 +48,7 @@ LAND_STEP_M = 30  # as NLCD
 # CORINE classes counted as natural: forest, grassland, moor, scrub, bare land, wetland, water.
 CORINE_NATURAL = (*range(23, 35), *range(35, 40), *range(40, 45))
 CORINE_CLASSES = 44
+ANDORRA = (1.40, 42.42, 1.79, 42.66)  # west, south, east, north
 SEALED_SHARE = 1  # percent of a cell's ground, from which it can't be natural
 # The NLCD codes that components.py looks for.
 HARD, PAVED, NATURAL, OTHER, UNKNOWN = 24, 23, 71, 82, 250
@@ -198,6 +200,24 @@ def corine(bounds, shape: tuple) -> np.ndarray:
         )  # fmt: skip
     known = (into >= 1) & (into <= CORINE_CLASSES)
     return np.where(known, np.isin(into, CORINE_NATURAL), np.nan)
+
+
+def in_andorra(x: np.ndarray, y: np.ndarray, crs: int) -> np.ndarray:
+    """Points in Andorra: near it, and where CORINE has nothing, since it leaves Andorra out.
+
+    A gap in CORINE anywhere else isn't Andorra, and still stops the build.
+    """
+    lon, lat = Transformer.from_crs(crs, 4326, always_xy=True).transform(x, y)
+    west, south, east, north = ANDORRA
+    result = (lon > west) & (lon < east) & (lat > south) & (lat < north)
+    if result.any():
+        path = next((RAW / "copernicus/corine").rglob("*CLC2018*.tif"))
+        near = Transformer.from_crs(crs, EUROPEAN_GRID, always_xy=True)
+        points = zip(*near.transform(x[result], y[result]), strict=True)
+        with rasterio.open(path) as raster:
+            classes = np.array([value[0] for value in raster.sample(points)])
+        result[result] = (classes < 1) | (classes > CORINE_CLASSES)
+    return result
 
 
 def land_codes(sealed: np.ndarray, natural: np.ndarray) -> np.ndarray:
