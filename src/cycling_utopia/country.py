@@ -79,14 +79,26 @@ FRANCE = replace(
 class Region:
     country: Country
     projection: int  # EPSG code of a grid in metres
+    # Road extracts to join, if not one named after the region, and the west, south, east and north
+    # to keep, in metres. The box reaches past the region, so rides and car trips can cross its edge.
+    extracts: tuple[str, ...] = ()
+    box: tuple[float, float, float, float] | None = None
 
+
+# Haute-Garonne and 45 km around it, on the French grid.
+HAUTE_GARONNE_BOX = (446_000, 6_134_000, 668_000, 6_360_000)
 
 REGIONS = {
     "california": Region(UNITED_STATES, 3310),
     "oregon": Region(UNITED_STATES, 2991),
     "georgia": Region(UNITED_STATES, 26967),
     "washington": Region(UNITED_STATES, 32149),
-    "haute-garonne": Region(FRANCE, 2154),
+    "haute-garonne": Region(
+        FRANCE,
+        2154,
+        ("midi-pyrenees", "aquitaine", "languedoc-roussillon", "cataluna", "aragon"),
+        HAUTE_GARONNE_BOX,
+    ),
     "isere": Region(FRANCE, 2154),
     "pyrenees-atlantiques": Region(FRANCE, 2154),
 }

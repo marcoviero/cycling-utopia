@@ -540,3 +540,8 @@ A failed check is recorded and shown to the author before anything is ranked. Th
   - They rode in both Italian places. For Tuscany they remember only "countryside". They don't know Italy well enough to name bad places, so the check can't show whether the model overrates any.
   - Tuscany, Brittany and the Atlantic coast are whole regions, so they can only be compared as regions, not as towns. How is decided before any of them is scored. None is in the pilot.
 - 2026-12-26: **how the traffic check matches a count to a road,** decided before running it: the nearest road within 30 m that carries the count's own route number in OpenStreetMap. Sites without one are left out and counted.
+- 2026-12-26: **how French traffic settings are fitted if the US ones fail,** written before the check was run.
+  - Two kinds of number may change: car trips per person, by one factor for the whole country, and the cars per day in the table, by one factor for each road class in town and in open country. Low, middle and high move together. The formula, the 6 km trip scale and everything in the scoring stay.
+  - Trips are chosen from 0.25, 0.35, 0.5, 0.7, 1, 1.4 and 2 times the US figure. For each, the table factors are the ones that make the middle ratio 1, between 0.2 and 5. A group with under 20 sites keeps a factor of 1. The trips with the smallest typical error on minor roads win.
+  - All of that is repeated without each fifth of the 10 km squares, and judged on the squares left out.
+- 2026-12-26: typical speed limits in France are the middle value over mapped streets, by class, in the country and in town. The same method on California's streets gives the limits used for the US. A class with under 30 mapped streets keeps the value of the class below it.

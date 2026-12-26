@@ -326,16 +326,10 @@ def state_flow(network: Network, trips_per_person: float) -> np.ndarray:
     return flow
 
 
-def main(state: str) -> None:
+def add_people_and_trips(state: str, network: Network) -> Box:
+    """People per junction, the urban flag, and car trips. Saved, so it can be read again."""
     folder, country = INTERIM / state, REGIONS[state].country
-    network = load_roads(state)
     s, nodes = network.streets, network.nodes
-    print(f"{len(s):,} streets, {len(nodes):,} nodes", flush=True)
-    outside = abroad(state, *middles(network).T)
-    measure_blocks(state, network)
-    check_land(state, network, outside)
-    s.loc[outside, ["public", "bike_ok"]] = False
-
     x, y = nodes["x"], nodes["y"]
     box = state_population(state, (x.min(), y.min(), x.max(), y.max()))
     flow_file = folder / "flow.parquet"
@@ -350,6 +344,21 @@ def main(state: str) -> None:
         s["flow"] = state_flow(network, country.car_trips_per_person)
         nodes[["population"]].to_parquet(folder / "population.parquet")
         s[["flow", "urban"]].to_parquet(flow_file)
+    return box
+
+
+def main(state: str) -> None:
+    folder, country = INTERIM / state, REGIONS[state].country
+    network = load_roads(state)
+    s, nodes = network.streets, network.nodes
+    print(f"{len(s):,} streets, {len(nodes):,} nodes", flush=True)
+    outside = abroad(state, *middles(network).T)
+    measure_blocks(state, network)
+    check_land(state, network, outside)
+    s.loc[outside, ["public", "bike_ok"]] = False
+
+    box = add_people_and_trips(state, network)
+    x, y = nodes["x"], nodes["y"]
 
     files = sorted((folder / "blocks").glob("[!n]*.parquet"))
     measured = pd.concat([pd.read_parquet(f) for f in files]).set_index("street_id").sort_index()

@@ -51,6 +51,47 @@ def read(path) -> tuple[pd.DataFrame, dict, dict[int, str]]:
     return ways, points | {"count": np.array(count)}, controls
 
 
+def join(parts: list[tuple]) -> tuple[pd.DataFrame, dict, dict[int, str]]:
+    """Several extracts as one. A road that crosses a border is in both, and is kept once."""
+    ways = pd.concat([part[0] for part in parts], ignore_index=True)
+    points = {k: np.concatenate([part[1][k] for part in parts]) for k in parts[0][1]}
+    controls = {node: kind for part in parts for node, kind in part[2].items()}
+    # The longest copy, in case an extract cut the road at its edge.
+    order = np.lexsort((-points["count"], ways["way"]))
+    first = np.zeros(len(ways), bool)
+    first[order] = ~ways["way"].iloc[order].duplicated().to_numpy()
+    return choose(ways, points, first) + (controls,)
+
+
+def choose(ways: pd.DataFrame, points: dict, keep: np.ndarray) -> tuple[pd.DataFrame, dict]:
+    """Some of the ways, with their points."""
+    on_kept = np.repeat(keep, points["count"])
+    chosen = {k: v[on_kept] for k, v in points.items() if k != "count"}
+    return ways[keep].reset_index(drop=True), chosen | {"count": points["count"][keep]}
+
+
+def inside(points: dict, box: tuple, crs: int) -> np.ndarray:
+    """Which ways have a point in a box given in metres."""
+    x, y = Transformer.from_crs(4326, crs, always_xy=True).transform(points["lon"], points["lat"])
+    west, south, east, north = box
+    way = np.repeat(np.arange(len(points["count"])), points["count"])
+    within = (x > west) & (x < east) & (y > south) & (y < north)
+    return np.bincount(way, within, len(points["count"])) > 0
+
+
+def read_region(name: str) -> tuple[pd.DataFrame, dict, dict[int, str]]:
+    """A region's ways, from one extract or several."""
+    region, parts = REGIONS[name], []
+    for extract in region.extracts or (name,):
+        ways, points, controls = read(RAW / f"osm-{extract}" / f"{extract}-latest.osm.pbf")
+        if region.box:
+            keep = inside(points, region.box, region.projection)
+            ways, points = choose(ways, points, keep)
+        parts.append((ways, points, controls))
+        print(f"{extract}: {len(ways):,} ways", flush=True)
+    return parts[0] if len(parts) == 1 else join(parts)
+
+
 def split(
     ways: pd.DataFrame,
     points: dict,
@@ -131,7 +172,7 @@ def main(state: str) -> None:
     folder = INTERIM / state
     folder.mkdir(parents=True, exist_ok=True)
     start = time.time()
-    raw = read(RAW / f"osm-{state}" / f"{state}-latest.osm.pbf")
+    raw = read_region(state)
     print(f"read {len(raw[0]):,} ways, {time.time() - start:.0f} s", flush=True)
     network = split(*raw, PROJECTION[state], REGIONS[state].country)
     network.nodes.to_parquet(folder / "nodes.parquet")
