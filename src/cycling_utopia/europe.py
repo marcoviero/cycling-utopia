@@ -21,9 +21,11 @@ from affine import Affine
 from pyproj import Transformer
 from rasterio.crs import CRS
 from rasterio.features import rasterize
+from rasterio.fill import fillnodata
 from rasterio.merge import merge
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject, transform_bounds
+from scipy.ndimage import binary_dilation
 from scipy.spatial import cKDTree
 
 from cycling_utopia.areas import RAW
@@ -44,6 +46,8 @@ HEIGHT_STEP_M = 10
 IGN_TILE, SPANISH_TILE = 4_000, 1_000  # cells a side in one request
 NO_HEIGHT = -9_999.0
 NEAR_ROADS_M = 60
+LOWEST_M = -20  # nothing in France, Spain or Italy that has a road is lower
+BLENDED_CELLS, SMALL_GAP_CELLS = 2, 5
 LAND_STEP_M = 30  # as NLCD
 # CORINE classes counted as natural: forest, grassland, moor, scrub, bare land, wetland, water.
 CORINE_NATURAL = (*range(23, 35), *range(35, 40), *range(40, 45))
@@ -103,8 +107,25 @@ def french_heights(bounds) -> np.ndarray:
             if data.size != h * w:
                 raise OSError(f"IGN sent {data.size} heights instead of {h * w}")
             result[r : r + h, c : c + w] = data.reshape(h, w)
-    result[result < -1_000] = np.nan
-    return result
+    return without_blends(result)
+
+
+def without_blends(heights: np.ndarray) -> np.ndarray:
+    """Heights with the edge of the data taken off. IGN mixes its -99,999 into the last cells."""
+    empty = heights < LOWEST_M
+    heights[binary_dilation(empty, np.ones((3, 3)), iterations=BLENDED_CELLS)] = np.nan
+    return heights
+
+
+def close_small_gaps(heights: np.ndarray) -> np.ndarray:
+    """Fill what is within 50 m of a known height from its surroundings."""
+    known = np.isfinite(heights)
+    if known.all() or not known.any():
+        return heights
+    filled = fillnodata(
+        np.where(known, heights, NO_HEIGHT), mask=known, max_search_distance=SMALL_GAP_CELLS
+    )
+    return np.where(filled == NO_HEIGHT, np.nan, filled).astype("float32")
 
 
 def read_text_grid(answer: bytes) -> tuple[np.ndarray, float, float, float]:
@@ -120,7 +141,6 @@ def read_text_grid(answer: bytes) -> tuple[np.ndarray, float, float, float]:
     data = np.array([np.array(line.split(), "float32") for line in lines])
     if data.shape != (rows, cols):
         raise OSError(f"Spanish heights have shape {data.shape}, not {(rows, cols)}")
-    data[data < -1_000] = np.nan
     return data, head["xllcorner"], head["yllcorner"] + rows * step, step
 
 
@@ -137,6 +157,7 @@ def fill_from_spain(heights: np.ndarray, transform, wanted: np.ndarray) -> None:
         # Slightly wider than the tile, so that neighbors meet.
         box = i * size - 50, (i + 1) * size + 50, j * size - 50, (j + 1) * size + 50
         data, left, top, step = read_text_grid(fetch(SPAIN.format(*box)))
+        data = without_blends(data)
         here = (np.floor(sx / size) == i) & (np.floor(sy / size) == j)
         part = (
             slice(row[here].min(), row[here].max() + 1),
@@ -168,6 +189,9 @@ def elevation(box, lines: np.ndarray) -> Path:
         near = shapely.buffer(lines, NEAR_ROADS_M, quad_segs=2)
         empty &= rasterize(near, heights.shape, transform=transform).astype(bool)
     fill_from_spain(heights, transform, empty)
+    heights = close_small_gaps(heights)
+    if np.nanmin(heights) < LOWEST_M:
+        raise ValueError(f"{box.name} has a height of {np.nanmin(heights):.0f} m")
     data = np.where(np.isnan(heights), NO_HEIGHT, heights).astype("float32")
     return saved(path, data, transform, FRENCH_GRID, NO_HEIGHT)
 

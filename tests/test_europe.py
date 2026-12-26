@@ -25,7 +25,7 @@ def test_spanish_text_grids_are_read_with_their_decimals():
     text += b"cellsize 10\r\nNODATA_value -9999\r\n1.25 2.5\r\n-9999 4.0\r\n--wcs--"
     data, left, top, step = europe.read_text_grid(text)
     assert (left, top, step) == (100, 70, 10)
-    np.testing.assert_allclose(data, [[1.25, 2.5], [np.nan, 4]])
+    np.testing.assert_allclose(data, [[1.25, 2.5], [-9_999, 4]])
 
 
 def weather(height: float) -> dict:
@@ -86,3 +86,20 @@ def test_only_a_gap_in_corine_near_andorra_is_andorra(tmp_path, monkeypatch):
     ]
     expected = [0 <= c < 400 and codes[0, c] == 0 for c in col[:2]] + [False]
     assert europe.in_andorra(px, py, 2154).tolist() == expected and any(expected)
+
+
+def test_heights_beside_the_edge_of_the_data_are_not_trusted():
+    heights = np.full((20, 20), 1_000.0, "float32")
+    heights[:, :5] = -99_999
+    heights[:, 5] = -200  # a blend that is plainly wrong
+    heights[:, 6] = 900  # and one that isn't
+    cleaned = europe.without_blends(heights)
+    assert np.isnan(cleaned[:, :8]).all() and (cleaned[:, 8:] == 1_000).all()
+
+
+def test_small_gaps_are_closed_and_large_ones_are_not():
+    heights = np.full((60, 60), 500.0, "float32")
+    heights[10, 10] = np.nan
+    heights[:, 30:] = np.nan
+    closed = europe.close_small_gaps(heights)
+    assert closed[10, 10] == pytest.approx(500) and np.isnan(closed[:, 40:]).all()
