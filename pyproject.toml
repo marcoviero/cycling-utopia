@@ -9,6 +9,7 @@ dependencies = [
     "certifi>=2026.11.20",
     "duckdb>=2.0.1",
     "geopandas>=1.2.1",
+    "hda>=2.40",
     "igraph>=1.0.0",
     "numpy>=2.5.5",
     "osmium>=4.4.0",
