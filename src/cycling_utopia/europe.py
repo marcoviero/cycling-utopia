@@ -246,19 +246,30 @@ def density(folder: str, bounds) -> np.ndarray:
     return averaged(data, LAND_STEP_M // 10)
 
 
+def corine_files() -> list:
+    """The CORINE rasters, one per area. Each has the class number, and 0 outside its area."""
+    files = sorted((RAW / "copernicus/corine").rglob("*CLC2018*.tif"))
+    if not files:
+        raise FileNotFoundError("no CORINE raster in copernicus/corine")
+    return files
+
+
 def corine(bounds, shape: tuple) -> np.ndarray:
     """Which 30 m cells are natural: 1, 0, or NaN where CORINE has nothing."""
-    path = next((RAW / "copernicus/corine").rglob("*CLC2018*.tif"))
     left, _, _, top = bounds
-    into = np.zeros(shape, "int16")
-    with rasterio.open(path) as raster:
-        reproject(
-            rasterio.band(raster, 1), into, dst_crs=CRS.from_epsg(EUROPEAN_GRID),
-            dst_transform=from_origin(left, top, LAND_STEP_M, LAND_STEP_M),
-            src_crs=CRS.from_epsg(EUROPEAN_GRID), dst_nodata=0, resampling=Resampling.nearest,
-        )  # fmt: skip
-    known = (into >= 1) & (into <= CORINE_CLASSES)
-    return np.where(known, np.isin(into, CORINE_NATURAL), np.nan)
+    classes = np.zeros(shape, "int16")
+    for path in corine_files():
+        into = np.zeros(shape, "int16")
+        with rasterio.open(path) as raster:
+            reproject(
+                rasterio.band(raster, 1), into, dst_crs=CRS.from_epsg(EUROPEAN_GRID),
+                dst_transform=from_origin(left, top, LAND_STEP_M, LAND_STEP_M),
+                src_crs=CRS.from_epsg(EUROPEAN_GRID), dst_nodata=0,
+                resampling=Resampling.nearest,
+            )  # fmt: skip
+        classes = np.where(classes == 0, into, classes)
+    known = (classes >= 1) & (classes <= CORINE_CLASSES)
+    return np.where(known, np.isin(classes, CORINE_NATURAL), np.nan)
 
 
 def in_andorra(x: np.ndarray, y: np.ndarray, crs: int) -> np.ndarray:
@@ -270,12 +281,14 @@ def in_andorra(x: np.ndarray, y: np.ndarray, crs: int) -> np.ndarray:
     west, south, east, north = ANDORRA
     result = (lon > west) & (lon < east) & (lat > south) & (lat < north)
     if result.any():
-        path = next((RAW / "copernicus/corine").rglob("*CLC2018*.tif"))
         near = Transformer.from_crs(crs, EUROPEAN_GRID, always_xy=True)
-        points = zip(*near.transform(x[result], y[result]), strict=True)
-        with rasterio.open(path) as raster:
-            classes = np.array([value[0] for value in raster.sample(points)])
-        result[result] = (classes < 1) | (classes > CORINE_CLASSES)
+        points = list(zip(*near.transform(x[result], y[result]), strict=True))
+        empty = np.ones(len(points), bool)
+        for path in corine_files():
+            with rasterio.open(path) as raster:
+                classes = np.array([value[0] for value in raster.sample(points)])
+            empty &= (classes < 1) | (classes > CORINE_CLASSES)
+        result[result] = empty
     return result
 
 
