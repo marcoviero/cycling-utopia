@@ -632,3 +632,8 @@ Checks 3, 5, 8 and 9 apply as they are, 7 with Ligurian communes. Check 5 compar
   - Lowering "secondary" roads in open country to about half removes the lean, but on roads held out the typical error stays at 2.06 to 2.10, whichever growth since 1991 is assumed. So no such correction passes either: the class on the map can't tell these roads apart.
   - It should matter little in open country. There a road feels easy up to 5,000 cars a day at up to 35 mph, and both the estimates and the counts are below that on all 36 roads. In towns and villages the limit is 1,500, so there an estimate that is too high can lower a score.
   - Whether to rank Liguria with the French settings as they are is the author's decision.
+- 2026-12-26: **two checks for Liguria pass before the build.**
+  - **Homes (check 7):** 98.2% of the 222 communes with 200 people or more have three possible homes near their center (limit 95%), and 91.7% of the 12 smaller ones (limit 75%). 230 cells have enough homes to be scored.
+  - **Climbing (check 5):** no open 5 m model of Liguria was found to download. Along the French border TINITALY and IGN overlap, and on 86 km of paved roads there TINITALY gives 32.8 m per km and IGN at 5 m 33.4, a difference of -2.0% (limit 5%). That is one strip in the mountains, so it says less about the coast.
+  - 207 of 971,429 junctions have no height. The ones looked at are in the port of Genoa.
+- 2026-12-26: **the build waits for CORINE in Italy.** WEkEO fails to deliver it in any format, and the server of ISPRA, which publishes the Italian part, is down.
