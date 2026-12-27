@@ -135,6 +135,7 @@ def land(area: Area, layer: str, name: str) -> Path:
 
     def quarter(k: int) -> Path:
         x0, x1 = ((west, middle_x), (middle_x, east))[k % 2]
+        x1 += 30  # in the east the server leaves the last column blank, so let quarters overlap
         y0, y1 = ((south, middle_y), (middle_y, north))[k // 2]
         query = {
             "service": "WCS", "version": "1.0.0", "request": "GetCoverage", "format": "geotiff",

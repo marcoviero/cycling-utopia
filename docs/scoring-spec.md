@@ -504,3 +504,5 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
 - 2026-12-26: **Pennsylvania is next**, as the author chose, on pavement and with the same rules as Georgia and Washington. Written before any cell is scored.
   - Projection: Pennsylvania South (EPSG:32129), stretched by at most 0.05% anywhere in the state. Roads stop at the state line, so places near Philadelphia, the Delaware River and the southern border may score too low.
   - No place there has been scored or rated before, so there is nothing to compare with unless the author names some first.
+- 2026-12-26: **thin gaps in the eastern land pictures, found when Pennsylvania's build stopped.** In Pennsylvania and Georgia the map server leaves the last column of each picture blank (30 m wide), and each block is made of four pictures. Fetching again gives the same gap, so pictures now overlap by one column. In the block tested, no street is without data any more and all other pixels are the same.
+  - Georgia keeps its files: 411 of its 1.94 million streets (0.02%) lie on a gap. The western states don't have these gaps.
