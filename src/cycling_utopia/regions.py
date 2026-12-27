@@ -24,7 +24,13 @@ RANKINGS = {  # pass: fewest people in a cell
 }  # fmt: skip
 SHOWN_CELLS, SHOWN_SHARE = 300, 1 / 4  # the best cells that are ranked, whichever is fewer
 NEAR_M = 10_000
-STATE_CODE = {"california": "06", "oregon": "41", "georgia": "13", "washington": "53"}
+STATE_CODE = {
+    "california": "06",
+    "oregon": "41",
+    "georgia": "13",
+    "washington": "53",
+    "pennsylvania": "42",
+}
 CENSUS = ROOT / "data/raw/census"
 CENSUS_DESIGNATED = 2.0  # how much further away an unincorporated place counts as being
 
@@ -37,7 +43,8 @@ def nearest_town(state: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     """The town each point is nearest to, preferring real towns to census-designated ones."""
     towns = pd.read_csv(CENSUS / f"places{STATE_CODE[state]}.txt", sep="\t")
     towns.columns = towns.columns.str.strip()
-    kind = r" (city|town|CDP|County|(County )?(unified|consolidated) government)( \(balance\))?$"
+    county = r"County|(County )?(unified|consolidated) government"
+    kind = rf" (city|town|borough|municipality|CDP|{county})( \(balance\))?$"
     names = towns["NAME"].str.replace(kind, "", regex=True).to_numpy()
     tx, ty = to_plane(state).transform(towns["INTPTLONG"], towns["INTPTLAT"])
     far = np.where(towns["NAME"].str.endswith("CDP"), CENSUS_DESIGNATED, 1.0)
