@@ -102,7 +102,19 @@ FRANCE = replace(
 
 
 # Road rules and traffic as in France: nothing is fitted to Italian counts. See the spec.
-ITALY = replace(FRANCE, name="Italy", typical_limit=None)
+ITALY = replace(
+    FRANCE,
+    name="Italy",
+    # Middle mapped limits in Liguria. Country roads count by length.
+    typical_limit={
+        "motorway": (68, 56),
+        "trunk": (43, 31),
+        "primary": (31, 31),
+        "secondary": (31, 31),
+        "tertiary": (31, 31),
+        "unclassified": (19, 19),
+    },
+)
 
 
 @dataclass(frozen=True)
