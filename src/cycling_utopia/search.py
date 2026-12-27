@@ -4,7 +4,7 @@ Run after state.py:
   uv run python -m cycling_utopia.search california known    check 1, the places already scored
   uv run python -m cycling_utopia.search california first    6 homes in every cell
   uv run python -m cycling_utopia.search california check    150 random cells, scored in full
-  uv run python -m cycling_utopia.search california second   the best 450 cells, scored in full
+  uv run python -m cycling_utopia.search california second   the best 450 cells or more, scored in full
   uv run python -m cycling_utopia.search california lived-in the same for the best 300 cells
                                                              with at least 5,000 people
 
@@ -41,6 +41,7 @@ CELL_WIDTH_M = 5_000  # flat side to flat side
 MIN_JUNCTIONS = 10
 FIRST_DOORS, FULL_DOORS = 6, 30
 SECOND_PASS_CELLS, CHECK_CELLS = 450, 150
+WIDER_SECOND_PASS = {"pennsylvania": 600}  # where check 2 failed at the usual number
 UNLUCKY_HOMES = 2  # of the first pass's six, with no ride at all
 LIVED_IN_PEOPLE, LIVED_IN_CELLS = 5_000, 300
 TILE_M = 50_000
@@ -236,7 +237,7 @@ def choose_cells(state: str, pass_name: str) -> pd.DataFrame:
     first_name = pass_name.replace(step, "first")
     cells = cells.merge(summary(state, first_name)[["q", "r", "total"]])
     if step == "second":
-        chosen = cells.nlargest(SECOND_PASS_CELLS, "total")
+        chosen = cells.nlargest(WIDER_SECOND_PASS.get(state, SECOND_PASS_CELLS), "total")
     elif step == "lived-in":
         cells = cells[cells["people"] >= LIVED_IN_PEOPLE]
         chosen = lived_in(cells)
