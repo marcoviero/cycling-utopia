@@ -1,22 +1,39 @@
 # cycling-utopia
 
-Where are the best places to ride a road bike, and which of them has nobody noticed?
+Where should a road cyclist live?
 
-cycling-utopia aims to score and rank places for road cycling as a sport, first across the United States and later Europe, using open map, elevation, traffic, climate and air-quality data.
+cycling-utopia scores places by the rides you can do from home. It picks random homes, searches the road network for the best real rides from each front door, and scores those rides from start to finish.
 
-**Status: planning.** There is no working model yet. [docs/kickoff-prompt.md](docs/kickoff-prompt.md) is the brief that starts the design work.
+- **See the maps:** [marcoviero.com/cycling-utopia](https://www.marcoviero.com/cycling-utopia/state.html)
+- **Read the story:** [Where Should a Cyclist Live?](http://www.correlatednoise.com/cycling/2026/12/24/where-should-a-cyclist-live.html)
 
-## The idea
+## How a place is scored
 
-The reference point is Redwood City and Woodside, California, west over the hills to the Pacific: quiet roads, hard climbs, forest, clean air and good weather. Atlanta is a second, different example: old neighborhoods in rolling foothills, joined by quiet streets that cross the busy roads instead of running along them.
+Each ride gets five scores from 0 to 1, combined so that one weak spot drags the whole ride down:
 
-What they share is a type of road that most maps don't label: the **quiet connector**. It carries little traffic, but it goes somewhere. Arterials go somewhere but are unpleasant to ride, and cul-de-sacs are quiet but lead nowhere. A central hypothesis of this project is that a dense, unstructured network of quiet connectors is much of what makes a place great to ride.
+| Ingredient | Weight |
+| --- | --- |
+| Quiet riding | 45 |
+| Climbing | 15 |
+| Scenery | 15 |
+| Good weather | 15 |
+| Few stops | 10 |
 
-Other candidate ingredients are climbing, scenery, pavement, weather, air quality and safety. Riders weigh these differently, so the weights are meant to be adjustable.
+Rides that spend too long in miserable places lose points, and so do homes with only one good ride. A place gets the median score of its homes.
 
-## Setup
+[docs/scoring-spec.md](docs/scoring-spec.md) has every rule, every change and every result, including the predictions that failed.
 
-Requires [uv](https://docs.astral.sh/uv/). It installs the right Python (3.15) for you.
+## What to be careful about
+
+- The rules were shaped by one rider's opinions of a few places. Agreement with that rider isn't proof.
+- Most traffic numbers are estimates, and quiet roads are the least measured. Every road has a low, middle and high estimate.
+- The model is no better than road type at spotting a quiet road. Use it to compare places, not to judge a single road.
+- Many road surfaces are estimated too.
+- Roads stop at the state line, so places near a border may score too low.
+
+## Try it
+
+You need [uv](https://docs.astral.sh/uv/), which installs the right Python (3.15) for you.
 
 ```sh
 git clone https://github.com/marcoviero/cycling-utopia.git
@@ -25,15 +42,33 @@ uv sync
 uv run pytest
 ```
 
+The tests use small made-up towns, so they need no downloaded data.
+
+**The scores can't be reproduced from a clone alone.** The road, elevation, land cover, weather and traffic data isn't in this repository, because it's large and separately licensed. [data/README.md](data/README.md) lists each source and its terms. To download the data for one place and score it:
+
+```sh
+uv run python -m cycling_utopia.download woodside
+uv run python -m cycling_utopia.build woodside
+```
+
+Expect a large download (California's roads alone are 1.3 GB) and a long, heavy run. A few sources were fetched by hand, as noted in the list. Scoring a whole state takes several more steps, each described at the top of its file in `src/cycling_utopia/`.
+
 ## Layout
 
 | Path | Contents |
 | --- | --- |
-| `src/cycling_utopia/` | The Python package |
-| `tests/` | Tests |
-| `docs/` | Plans and design notes |
-| `data/` | Local data, not tracked by git (see [data/README.md](data/README.md)) |
+| `src/cycling_utopia/` | The model |
+| `tests/` | Tests, including the made-up towns |
+| `docs/` | The scoring rules and results, the original plan, and hand-labeled roads |
+| `site/` | The map pages. Their data files are built by the code and aren't in git |
+| `data/` | The list of sources. The data itself stays on your machine |
 
-## Data and privacy
+## Tell me where it's wrong
 
-Map data comes from [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, under the Open Database License. Personal ride files are never committed.
+If you ride somewhere the model gets badly wrong, open an issue and say where and why. Please don't include your home address or a ride file that starts there.
+
+## License and credits
+
+The code is under the [MIT License](LICENSE). The data isn't covered by it.
+
+Roads are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, and the scored data on the map pages is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/). Other data comes from USGS 3DEP, NLCD (MRLC), gridMET, FHWA HPMS, Caltrans, the City of Los Angeles, the US Forest Service, the Bureau of Land Management, the US Census Bureau and GHSL (European Commission, JRC).
