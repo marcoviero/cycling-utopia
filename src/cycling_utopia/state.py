@@ -90,6 +90,13 @@ def middles(network: Network) -> np.ndarray:
     return (xy[network.streets["u"]] + xy[network.streets["v"]]) / 2
 
 
+def on_the_street(network: Network) -> np.ndarray:
+    """The point halfway along each street."""
+    lines = network.streets["geometry"].to_numpy()
+    point = shapely.line_interpolate_point(lines, 0.5, normalized=True)
+    return np.column_stack([shapely.get_x(point), shapely.get_y(point)])
+
+
 def daily_weather(state: str, bounds) -> dict[str, dict[str, np.ndarray]]:
     """Daily weather from whichever source covers the region."""
     if REGIONS[state].country.european:
@@ -246,6 +253,10 @@ def check_land(state: str, network: Network, outside: np.ndarray) -> None:
     """Stop if a land layer has a hole. The server sometimes sends a picture with parts blank."""
     at = middles(network)
     block = np.floor(at / BLOCK_M).astype(int)
+    if REGIONS[state].country.european:
+        # Abroad, heights are only fetched near roads, and the point halfway between
+        # the ends of a winding street can be far from it.
+        at = on_the_street(network)
     jobs = []
     for (i, j), rows in pd.DataFrame(block).groupby([0, 1]).indices.items():
         rows = rows[~outside[rows]]

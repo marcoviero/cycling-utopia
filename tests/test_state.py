@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import rasterio
+import shapely
 from pyproj import Transformer
 from rasterio.transform import from_origin
 
@@ -37,6 +38,32 @@ def test_a_hole_in_a_land_layer_stops_the_build(monkeypatch, tmp_path):
     with pytest.raises(SystemExit, match="land_cover.tif: 1,000 of 2,500"):
         state.check_land("oregon", network, outside)
     state.check_land("oregon", network, nodes["x"].to_numpy() < 3_000)  # not in the state
+
+
+def test_abroad_a_winding_street_is_checked_where_it_runs(monkeypatch, tmp_path):
+    monkeypatch.setattr(state, "RAW", tmp_path)
+    folder = tmp_path / "liguria/0_0"
+    folder.mkdir(parents=True)
+    data = np.ones((100, 100), "uint8")
+    data[60:, :] = 250  # nothing known south of y = 4,000
+    for name in ("canopy", "land_cover", "elevation"):
+        with rasterio.open(
+            folder / f"{name}.tif", "w", driver="GTiff", dtype="uint8", count=1, nodata=250,
+            width=100, height=100, crs=32632, transform=from_origin(0, 10_000, 100, 100),
+        ) as out:  # fmt: skip
+            out.write(data, 1)
+
+    def network(top):
+        # Both ends are at y = 1,000, and the street runs up to `top` and back.
+        line = shapely.LineString([(1_000, 1_000), (1_000, top), (3_000, top), (3_000, 1_000)])
+        result = Network.__new__(Network)
+        result.nodes = pd.DataFrame({"x": [1_000.0, 3_000.0], "y": [1_000.0, 1_000.0]})
+        result.streets = pd.DataFrame({"u": [0] * 10, "v": [1] * 10, "geometry": [line] * 10})
+        return result
+
+    state.check_land("liguria", network(8_000), np.zeros(10, bool))
+    with pytest.raises(SystemExit, match="10 of 10"):
+        state.check_land("liguria", network(2_000), np.zeros(10, bool))
 
 
 @pytest.mark.skipif(not (state.RAW / "census/tracts06.zip").exists(), reason="needs census tracts")
