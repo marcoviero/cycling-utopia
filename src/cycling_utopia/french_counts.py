@@ -59,7 +59,11 @@ COUNTS = {
 
 def sites(region: str) -> gpd.GeoDataFrame:
     """The latest count since 2012 at each place."""
-    table = COUNTS[region]().to_crs(REGIONS[region].projection)
+    if region == "tuscany":
+        from cycling_utopia.italian_counts import tuscany as read  # it needs this module
+    else:
+        read = COUNTS[region]
+    table = read().to_crs(REGIONS[region].projection)
     table = table[(table["cars"] > 0) & (table["year"] >= SINCE)]
     latest = table.sort_values("year").drop_duplicates("place", keep="last")
     return latest.reset_index(drop=True)[["route", "cars", "year", "place", "geometry"]]

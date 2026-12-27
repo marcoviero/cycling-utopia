@@ -36,8 +36,12 @@ def to_plane(state: str) -> Transformer:
 
 def nearest_town(state: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     """The town each point is nearest to, preferring real towns to census-designated ones."""
-    if code := REGIONS[state].department:
-        towns = pd.read_json(RAW / f"france/communes-{code}.json")
+    region = REGIONS[state]
+    if region.country.european:
+        folder, code = (
+            ("france", region.department) if region.department else ("italy", region.istat)
+        )
+        towns = pd.read_json(RAW / f"{folder}/communes-{code}.json")
         at = np.array([place["coordinates"] for place in towns["centre"]])
         tx, ty = to_plane(state).transform(*at.T)
         distance = np.hypot(np.subtract.outer(x, tx), np.subtract.outer(y, ty))

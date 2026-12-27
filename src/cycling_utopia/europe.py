@@ -5,6 +5,8 @@ Fetch once by hand, into data/raw. The spec's "France and Italy" section says wh
   copernicus/   tree cover and imperviousness densities 2021, from WEkEO, and CORINE 2018, from
                 the French and Spanish mapping agencies, with its raster's class numbers
   counts/       departments' published traffic counts
+  italy/        outlines of regions and communes from ISTAT (CC BY 4.0), and communes-7.json, the
+                centers of Liguria's communes, in the form of the French communes files
 Elevation is fetched block by block, as in the US.
 """
 
@@ -22,6 +24,7 @@ from pyproj import Transformer
 from rasterio.crs import CRS
 from rasterio.features import rasterize
 from rasterio.fill import fillnodata
+from rasterio.io import MemoryFile
 from rasterio.merge import merge
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject, transform_bounds
@@ -33,15 +36,19 @@ from cycling_utopia.conditions import good_days
 
 IGN = (
     "https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap"
-    "&LAYERS=ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES&STYLES=normal&CRS=EPSG:2154"
+    "&LAYERS=ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES&STYLES=normal&CRS=EPSG:{}"
     "&BBOX={},{},{},{}&WIDTH={}&HEIGHT={}&FORMAT=image/x-bil;bits=32"
+)
+TINITALY = (
+    "https://tinitaly.pi.ingv.it/TINItaly_1_1/wcs?service=WCS&version=2.0.1&request=GetCoverage"
+    "&coverageId=TINItaly_1_1__tinitaly_dem&subset=E({},{})&subset=N({},{})&format=image/tiff"
 )
 SPAIN = (
     "https://servicios.idee.es/wcs-inspire/mdt?service=WCS&version=2.0.1&request=GetCoverage"
     "&coverageId=Elevacion25830_5&subset=x({},{})&subset=y({},{})"
     "&format=application/asc&scalefactor=0.5"
 )
-FRENCH_GRID, SPANISH_GRID, EUROPEAN_GRID = 2154, 25830, 3035
+FRENCH_GRID, SPANISH_GRID, ITALIAN_GRID, EUROPEAN_GRID = 2154, 25830, 32632, 3035
 HEIGHT_STEP_M = 10
 IGN_TILE, SPANISH_TILE = 4_000, 1_000  # cells a side in one request
 NO_HEIGHT = -9_999.0
@@ -93,8 +100,8 @@ def rounded_out(bounds, step: float) -> tuple[int, int, int, int]:
     return low(west), low(south), high(east), high(north)
 
 
-def french_heights(bounds) -> np.ndarray:
-    """Heights every 10 m from IGN's bare-ground model, NaN outside France."""
+def in_tiles(bounds, fetch_tile) -> np.ndarray:
+    """Heights every 10 m, NaN where there are none. Tiles come from `fetch_tile(box, h, w)`."""
     west, south, east, north = bounds
     rows, cols = (north - south) // HEIGHT_STEP_M, (east - west) // HEIGHT_STEP_M
     result = np.empty((rows, cols), "float32")
@@ -103,11 +110,35 @@ def french_heights(bounds) -> np.ndarray:
             h, w = min(IGN_TILE, rows - r), min(IGN_TILE, cols - c)
             left, top = west + c * HEIGHT_STEP_M, north - r * HEIGHT_STEP_M
             box = left, top - h * HEIGHT_STEP_M, left + w * HEIGHT_STEP_M, top
-            data = np.frombuffer(fetch(IGN.format(*box, w, h)), "<f4")
-            if data.size != h * w:
-                raise OSError(f"IGN sent {data.size} heights instead of {h * w}")
-            result[r : r + h, c : c + w] = data.reshape(h, w)
+            result[r : r + h, c : c + w] = fetch_tile(box, h, w)
     return without_blends(result)
+
+
+def french_heights(bounds, crs: int = FRENCH_GRID) -> np.ndarray:
+    """IGN's bare-ground model. It answers on other grids too."""
+
+    def tile(box, h: int, w: int) -> np.ndarray:
+        data = np.frombuffer(fetch(IGN.format(crs, *box, w, h)), "<f4")
+        if data.size != h * w:
+            raise OSError(f"IGN sent {data.size} heights instead of {h * w}")
+        return data.reshape(h, w)
+
+    return in_tiles(bounds, tile)
+
+
+def italian_heights(bounds) -> np.ndarray:
+    """TINITALY 1.1, bare ground, on its own 10 m grid. The sea has no heights."""
+
+    def tile(box, h: int, w: int) -> np.ndarray:
+        west, south, east, north = box
+        answer = fetch(TINITALY.format(west, east, south, north))
+        with MemoryFile(answer) as memory, memory.open() as raster:
+            data, corner = raster.read(1), raster.transform
+        if data.shape != (h, w) or (corner.c, corner.f) != (west, north):
+            raise OSError(f"TINITALY sent {data.shape} at {corner.c}, {corner.f}")
+        return data
+
+    return in_tiles(bounds, tile)
 
 
 def without_blends(heights: np.ndarray) -> np.ndarray:
@@ -177,23 +208,27 @@ def fill_from_spain(heights: np.ndarray, transform, wanted: np.ndarray) -> None:
 
 
 def elevation(box, lines: np.ndarray) -> Path:
-    """Heights for a block. Spain is asked only for land near these streets."""
+    """Heights for a block. The neighboring country is asked only for land near these streets."""
     path = RAW / box.name / "elevation.tif"
     if path.exists():
         return path
     bounds = rounded_out(box.bounds, HEIGHT_STEP_M)
-    heights = french_heights(bounds)
+    italian = box.utm == ITALIAN_GRID
+    heights = italian_heights(bounds) if italian else french_heights(bounds)
     transform = from_origin(bounds[0], bounds[3], HEIGHT_STEP_M, HEIGHT_STEP_M)
     empty = np.isnan(heights)
     if empty.any():
         near = shapely.buffer(lines, NEAR_ROADS_M, quad_segs=2)
         empty &= rasterize(near, heights.shape, transform=transform).astype(bool)
-    fill_from_spain(heights, transform, empty)
+    if italian and empty.any():
+        heights = np.where(empty, french_heights(bounds, ITALIAN_GRID), heights)
+    elif not italian:
+        fill_from_spain(heights, transform, empty)
     heights = close_small_gaps(heights)
     if np.nanmin(heights) < LOWEST_M:
         raise ValueError(f"{box.name} has a height of {np.nanmin(heights):.0f} m")
     data = np.where(np.isnan(heights), NO_HEIGHT, heights).astype("float32")
-    return saved(path, data, transform, FRENCH_GRID, NO_HEIGHT)
+    return saved(path, data, transform, box.utm, NO_HEIGHT)
 
 
 def averaged(data: np.ndarray, times: int) -> np.ndarray:

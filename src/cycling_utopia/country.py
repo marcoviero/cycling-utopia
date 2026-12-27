@@ -101,6 +101,10 @@ FRANCE = replace(
 )
 
 
+# Road rules and traffic as in France: nothing is fitted to Italian counts. See the spec.
+ITALY = replace(FRANCE, name="Italy", typical_limit=None)
+
+
 @dataclass(frozen=True)
 class Region:
     country: Country
@@ -109,7 +113,8 @@ class Region:
     # to keep, in metres. The box reaches past the region, so rides and car trips can cross its edge.
     extracts: tuple[str, ...] = ()
     box: tuple[float, float, float, float] | None = None
-    department: str | None = None  # homes are only looked for here
+    department: str | None = None  # in France: homes are only looked for here
+    istat: int | None = None  # the same in Italy, the number of the region
 
 
 # Haute-Garonne and 45 km around it, on the French grid.
@@ -117,6 +122,9 @@ HAUTE_GARONNE_BOX = (446_000, 6_134_000, 668_000, 6_360_000)
 # The two departments kept aside to test the traffic settings, with the same margin.
 ISERE_BOX = (791_000, 6_358_000, 1_010_000, 6_579_000)
 PYRENEES_ATLANTIQUES_BOX = (267_000, 6_148_000, 504_000, 6_329_000)
+# Liguria and at least 45 km around it, and Tuscany for its traffic counts, on the UTM 32 grid.
+LIGURIA_BOX = (334_000, 4_803_000, 630_000, 4_993_000)
+TUSCANY_BOX = (540_000, 4_660_000, 790_000, 4_950_000)
 
 REGIONS = {
     "california": Region(UNITED_STATES, 3310),
@@ -137,4 +145,12 @@ REGIONS = {
         ("aquitaine", "midi-pyrenees", "navarra", "pais-vasco", "aragon"),
         PYRENEES_ATLANTIQUES_BOX,
     ),
+    "liguria": Region(
+        ITALY,
+        32632,
+        ("nord-ovest", "nord-est", "centro", "provence-alpes-cote-d-azur"),
+        LIGURIA_BOX,
+        istat=7,
+    ),
+    "tuscany": Region(ITALY, 32632, ("centro", "nord-est", "nord-ovest"), TUSCANY_BOX, istat=9),
 }

@@ -115,11 +115,16 @@ def possible_homes(
 
 def in_region(state: str, nodes: pd.DataFrame) -> np.ndarray:
     """Which junctions are inside the region, where its roads reach further than it does."""
-    code = REGIONS[state].department
-    if code is None:
+    region = REGIONS[state]
+    if region.department:
+        shapes, code = gpd.read_file(RAW / "france/departments.geojson"), region.department
+        shapes = shapes.set_index("code")
+    elif region.istat:
+        shapes, code = gpd.read_file(next((RAW / "italy").glob("Reg*_WGS84.shp"))), region.istat
+        shapes = shapes.set_index("COD_REG")
+    else:
         return np.ones(len(nodes), bool)
-    shapes = gpd.read_file(RAW / "france/departments.geojson").to_crs(PROJECTION[state])
-    outline = shapes.set_index("code").geometry[code]
+    outline = shapes.to_crs(PROJECTION[state]).geometry[code]
     shapely.prepare(outline)
     return shapely.contains_xy(outline, nodes["x"].to_numpy(), nodes["y"].to_numpy())
 
