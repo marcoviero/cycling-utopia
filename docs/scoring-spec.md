@@ -628,3 +628,7 @@ Checks 3, 5, 8 and 9 apply as they are, 7 with Ligurian communes. Check 5 compar
   - 27 of the 36 are mostly "secondary" on the map, so most of them get the same 1,125 cars a day in open country. The middle count was about 620. In Imperia OpenStreetMap gives that class to small mountain roads too.
   - Three of the 39 roads weren't found under their number.
 - 2026-12-26: **check 11 passes: the French settings hold on Tuscan regional roads.** Typical error 1.40 (limit 2.0) and lean 0.92 (0.67 to 1.5) on the 47 stations found on a road with their number, of 57. All but one are "primary" roads, so this says nothing about small ones.
+- 2026-12-26: **what the failure of check 12 means.** Looked at after the result, and nothing was changed.
+  - Lowering "secondary" roads in open country to about half removes the lean, but on roads held out the typical error stays at 2.06 to 2.10, whichever growth since 1991 is assumed. So no such correction passes either: the class on the map can't tell these roads apart.
+  - It should matter little in open country. There a road feels easy up to 5,000 cars a day at up to 35 mph, and both the estimates and the counts are below that on all 36 roads. In towns and villages the limit is 1,500, so there an estimate that is too high can lower a score.
+  - Whether to rank Liguria with the French settings as they are is the author's decision.
