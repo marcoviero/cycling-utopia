@@ -625,5 +625,6 @@ Checks 3, 5, 8 and 9 apply as they are, 7 with Ligurian communes. Check 5 compar
   - Only 17% of secondary and 9% of tertiary country streets have a limit mapped. Italian roads without a sign may allow more than 31 mph (50 km/h), so speeds may be too low on the straighter ones.
   - SP1 is left out of the Imperia check. In 1991 it was a mountain road, and today the number belongs to the old Aurelia highway. That leaves 39 roads.
 - 2026-12-26: **check 12 fails: the French traffic settings are too high on small roads around Imperia.** On the 36 counted roads that were found, the typical error is 2.21 (limit 2.0) and the lean 1.86 (limits 0.67 to 1.5). With the 1991 counts raised by half it is 2.00 and 1.24. That was only to be shown, so it doesn't turn the failure into a pass.
-  - 26 of the 36 are mostly "secondary" on the map, so most of them get the same 1,125 cars a day in open country. The middle count was about 620. In Imperia OpenStreetMap gives that class to small mountain roads too.
+  - 27 of the 36 are mostly "secondary" on the map, so most of them get the same 1,125 cars a day in open country. The middle count was about 620. In Imperia OpenStreetMap gives that class to small mountain roads too.
   - Three of the 39 roads weren't found under their number.
+- 2026-12-26: **check 11 passes: the French settings hold on Tuscan regional roads.** Typical error 1.40 (limit 2.0) and lean 0.92 (0.67 to 1.5) on the 47 stations found on a road with their number, of 57. All but one are "primary" roads, so this says nothing about small ones.
