@@ -506,3 +506,15 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - No place there has been scored or rated before, so there is nothing to compare with unless the author names some first.
 - 2026-12-26: **thin gaps in the eastern land pictures, found when Pennsylvania's build stopped.** In Pennsylvania and Georgia the map server leaves the last column of each picture blank (30 m wide), and each block is made of four pictures. Fetching again gives the same gap, so pictures now overlap by one column. In the block tested, no street is without data any more and all other pixels are the same.
   - Georgia keeps its files: 411 of its 1.94 million streets (0.02%) lie on a gap. The western states don't have these gaps.
+- 2026-12-27: **Pennsylvania built.** 2.16 million streets, 13.31 million people, 3,521 cells, 561 of them with at least 5,000 people. No missing values.
+- 2026-12-27: **check 2 fails for Pennsylvania at 450 cells, so the cut is widened to 600**, as the rule says, before any ranking went on the page. Of the 15 best of 150 random cells, 10 have a first-pass rank within 450 and an 11th was added by the second-look rule. Rough scores there are packed closely together: 0.60 at 450th and 0.57 at 600th.
+  - With 603 cells scored in full (3 from the second-look rule), all 15 are reached. The 9 random cells good enough to be ranked had already been scored at 450.
+  - Of the 24 random cells with at least 5,000 people, the 5 good enough for that ranking were all scored in full.
+- 2026-12-27: **Pennsylvania where people live, on pavement.** 300 cells scored in full, 140 ranked in 53 regions, no errors.
+  - **Best cell of each region:** Goldsboro 0.74, Glenmoore 0.74, Birdsboro 0.73, Connellsville 0.70, Avondale 0.70, Red Hill 0.70, Manchester 0.69, Dillsburg 0.68, New Hope 0.67, Sewickley Heights 0.67. At high traffic Goldsboro keeps 0.73 and Birdsboro 0.67, while Avondale falls to 0.54 and New Cumberland (0.74, beside Goldsboro) to 0.57.
+  - Weather holds scores down: good weather is 0.18 to 0.30 in the 15 best cells, and quiet riding 0.94 to 1.00.
+  - By first-pass score, no cell within 9 km of the center of Philadelphia or Pittsburgh ranks above 419th of 561.
+  - **Income check passes:** 0.22 over all cells, 0.24 over those with at least 5,000 people (limit 0.5). Richer areas have better weather (0.48 and 0.43), which is most of it.
+- 2026-12-27: **Pennsylvania everywhere, on pavement.** 603 cells scored in full, 300 ranked in 51 regions, no errors. Best: Bendersville and Arendtsville 0.79, Fairfield 0.78, Warfordsburg and York Haven 0.77, Hopewell, Rainsburg and Blain 0.76, Riegelsville 0.75. Bendersville keeps 0.79 at high traffic.
+  - 49% of the best rides' length has a traffic count and 42% a recorded surface. Where people live it is 37% and 39%.
+  - On the two best rides of each length around the 25 best cells of each ranking, 99.9% of the length has no access restriction and none is tagged as rough. Only 32% has a posted speed on the map. The rest use typical speeds from California, which may not fit Pennsylvania.
