@@ -23,6 +23,8 @@ Rides that spend too long in miserable places lose points, and so do homes with 
 
 [docs/scoring-spec.md](docs/scoring-spec.md) has every rule, every change and every result, including the predictions that failed.
 
+New to the code? Start with the [code guide](docs/code-guide.md), a two-hour walk through it.
+
 ## What to be careful about
 
 - The rules were shaped by one rider's opinions of a few places. Agreement with that rider isn't proof.
