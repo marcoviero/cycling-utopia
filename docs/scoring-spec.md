@@ -311,6 +311,28 @@ The *typical error* of a traffic estimate is the factor that half of the sites s
 
 A failed check is recorded and shown to the author before anything is ranked. The marks are judgments. The 1.8 is what the first estimates managed against Los Angeles counts.
 
+### Italy: Liguria
+
+Written on 2026-12-26, before any Italian estimate was compared with a count. Scoring rules, weights and the ride search are unchanged. All of Liguria is scored, about 5,400 km², since that is smaller than Haute-Garonne. The province of Imperia alone is the fallback if it proves too big. Homes are only in Liguria. Rides may cross into France, Piedmont, Emilia-Romagna and Tuscany.
+
+| Part | Liguria |
+| --- | --- |
+| Homes, closed roads, private roads | As in France |
+| Typical speed limits | Middle mapped limits in Liguria itself, measured the way France's were |
+| Traffic | The French settings as they are. Nothing is fitted to Italian counts |
+| Elevation | TINITALY 1.1, 10 m, bare ground. IGN on the French side |
+| Trees, paved and natural land | The same Copernicus layers and CORINE 2018 as in France |
+| Weather | E-OBS_EU, moved to the home's height, as in France |
+
+Checks 3, 5, 8 and 9 apply as they are, 7 with Ligurian communes. Check 5 compares with a finer Italian bare-ground model, if an open one is found. Traffic has two checks of its own:
+
+- **11. Tuscan regional roads.** Daily counts, latest full year, expressway left out. Typical error at most 2.0 and lean between 0.67 and 1.5, the marks used for Isère. These are mostly bigger roads.
+- **12. Small provincial roads in Imperia.** Observers counted 40 roads in 1990 and 1991, and the province's plan lists cars in the peak hour. The daily count is taken as 12 times the mean of the summer and winter weekday peaks. The 12 comes from the same document: on five state roads counted in 1998 the daily figure is 10 to 15 times the weekday peak. The plan doesn't say where on a road the count was made, so it is compared with the length-weighted middle of the estimate along the road. Same marks as 11.
+  - The counts are 35 years old, so this can support the estimates but not prove them. It is also shown with the counts raised by half, for growth.
+- If either fails, Liguria isn't ranked before the author has decided.
+
+**Known beforehand:** the 1998 counts on the coast and in the valleys are two to four times higher in spring and summer than in autumn. The model has one figure for the whole year.
+
 **Not checkable with what has been found:** traffic on lanes and residential streets, on small Italian roads, and in Spain; how complete signals and stop signs are; and passes closed in winter.
 
 ## Change log
