@@ -624,3 +624,6 @@ Checks 3, 5, 8 and 9 apply as they are, 7 with Ligurian communes. Check 5 compar
 - 2026-12-26: **typical speed limits for Liguria,** measured by the rule written for it, before the traffic checks were run. In mph, country and town: motorway 68 and 56, trunk 43 and 31, primary, secondary and tertiary 31 and 31, everything smaller 19.
   - Only 17% of secondary and 9% of tertiary country streets have a limit mapped. Italian roads without a sign may allow more than 31 mph (50 km/h), so speeds may be too low on the straighter ones.
   - SP1 is left out of the Imperia check. In 1991 it was a mountain road, and today the number belongs to the old Aurelia highway. That leaves 39 roads.
+- 2026-12-26: **check 12 fails: the French traffic settings are too high on small roads around Imperia.** On the 36 counted roads that were found, the typical error is 2.21 (limit 2.0) and the lean 1.86 (limits 0.67 to 1.5). With the 1991 counts raised by half it is 2.00 and 1.24. That was only to be shown, so it doesn't turn the failure into a pass.
+  - 26 of the 36 are mostly "secondary" on the map, so most of them get the same 1,125 cars a day in open country. The middle count was about 620. In Imperia OpenStreetMap gives that class to small mountain roads too.
+  - Three of the 39 roads weren't found under their number.
