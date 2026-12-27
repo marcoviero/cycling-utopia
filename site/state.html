@@ -52,7 +52,7 @@
 <script>
   // state.html?state=oregon. Only known names, since this becomes a file name.
   const STATES = { california: "California", georgia: "Georgia", oregon: "Oregon", washington: "Washington",
-    "haute-garonne": "Haute-Garonne" };
+    "haute-garonne": "Haute-Garonne", liguria: "Liguria" };
   const asked = new URLSearchParams(location.search).get("state");
   const STATE = Object.hasOwn(STATES, asked) ? asked : "california";
   document.write(`<script src="state-data-${STATE}.js"><\/script>`);
@@ -65,6 +65,16 @@
     document.getElementById("sources").textContent = "Also IGN (RGE ALTI and CORINE Land Cover), CNIG and SCNE Spain (CC BY 4.0 scne.es), "
       + "Copernicus Land Monitoring Service (tree cover and imperviousness), E-OBS from the Copernicus Climate Data Store and ECA&D (CC BY 4.0), "
       + "the Haute-Garonne department's traffic counts (Licence Ouverte), geo.api.gouv.fr and GHSL (European Commission, JRC). All were adapted.";
+  }
+  if (STATE === "liguria") {
+    document.getElementById("border").textContent = "Rides may cross into France and neighboring Italian regions, but homes are only in Liguria. "
+      + "This is a first trial in Italy. Its scores shouldn't be compared with American ones yet: the maps used here miss more hedges and garden trees. "
+      + "Traffic uses settings from France. They held on main roads in Tuscany, but failed a check on small roads around Imperia, where they were probably too high. "
+      + "Traffic is one yearly average, and the coast is busier in spring and summer. "
+      + "The climbing shown for these rides is roughly 40% too high.";
+    document.getElementById("sources").textContent = "Also TINITALY 1.1 (INGV, CC BY 4.0), IGN (RGE ALTI), "
+      + "Copernicus Land Monitoring Service (CORINE Land Cover, tree cover and imperviousness), E-OBS from the Copernicus Climate Data Store and ECA&D (CC BY 4.0), "
+      + "ISTAT (CC BY 4.0) and GHSL (European Commission, JRC). All were adapted.";
   }
 </script>
 <script src="common.js"></script>
