@@ -537,7 +537,7 @@ The frozen method draws 400 starting points for car trips across an area 85 km w
   - If Woodside isn't first or the valley isn't last, nothing more is run until the author has seen it.
 - 2026-12-28: **the loops test: the order holds, but the scores fit the author's ratings no better.** 60 homes in each place, middle traffic, now and with loops counted: Woodside 0.68 and 0.58, Atlanta 0.55 and 0.49, Portland 0.44 and 0.40, Pasadena 0.43 and 0.39, San Fernando Valley 0.33 and 0.28.
   - **Woodside's lead over Atlanta shrinks** from 0.13 to 0.09, though the author rates Woodside well above it. At high traffic Atlanta is ahead either way (0.51 against 0.49 now, 0.45 against 0.42 with loops).
-  - Woodside loses twice. Its rides repeat roads, and fewer of them still reach 0.70 after the loss: a typical home goes from 4 rides worth doing to 2.
+  - Woodside loses twice. Its rides repeat roads, and fewer of them still reach 0.70 after the loss: a typical home goes from 4 rides worth doing to 2. The second effect is small at middle traffic: judging rides against 0.70 before the loss gives 0.58 too.
   - Atlanta gains nothing. Its first-listed short ride is a loop for 43% of homes, but its best loops score lower than its there-and-back rides.
   - **Predictions:** right about the order, about every place falling and about Woodside falling most. Wrong about sizes: Woodside was expected at 0.61 and Atlanta at 0.53, and Atlanta doesn't fall least.
   - Computing time per home is 2.3 times as long. The run without loops gives exactly the scores of 2026-12-26.
