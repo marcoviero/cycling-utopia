@@ -116,6 +116,20 @@ ITALY = replace(
     },
 )
 
+# The same, with middle mapped limits in Piedmont. Smaller streets get those of residential ones.
+PIEDMONT = replace(
+    ITALY,
+    typical_limit={
+        "motorway": (81, 56),
+        "trunk": (56, 43),
+        "primary": (43, 31),
+        "secondary": (43, 31),
+        "tertiary": (31, 31),
+        "unclassified": (25, 31),
+    },
+    other_limit=31,
+)
+
 
 @dataclass(frozen=True)
 class Region:
@@ -125,7 +139,7 @@ class Region:
     # to keep, in metres. The box reaches past the region, so rides and car trips can cross its edge.
     extracts: tuple[str, ...] = ()
     box: tuple[float, float, float, float] | None = None
-    department: str | None = None  # in France: homes are only looked for here
+    departments: tuple[str, ...] = ()  # in France: homes are only looked for here
     istat: int | None = None  # the same in Italy, the number of the region
 
 
@@ -134,8 +148,12 @@ HAUTE_GARONNE_BOX = (446_000, 6_134_000, 668_000, 6_360_000)
 # The two departments kept aside to test the traffic settings, with the same margin.
 ISERE_BOX = (791_000, 6_358_000, 1_010_000, 6_579_000)
 PYRENEES_ATLANTIQUES_BOX = (267_000, 6_148_000, 504_000, 6_329_000)
+# Its neighbors: Hautes-Pyrénées and Gers in the west, and Ariège, Aude and Tarn in the east.
+WEST_BOX = (383_000, 6_134_000, 600_000, 6_379_000)
+EAST_BOX = (477_000, 6_119_000, 765_000, 6_390_000)
 # Liguria and at least 45 km around it, and Tuscany for its traffic counts, on the UTM 32 grid.
 LIGURIA_BOX = (334_000, 4_803_000, 630_000, 4_993_000)
+PIEDMONT_BOX = (268_000, 4_834_000, 562_000, 5_191_000)
 TUSCANY_BOX = (540_000, 4_660_000, 790_000, 4_950_000)
 
 REGIONS = {
@@ -149,7 +167,7 @@ REGIONS = {
         2154,
         ("midi-pyrenees", "aquitaine", "languedoc-roussillon", "cataluna", "aragon"),
         HAUTE_GARONNE_BOX,
-        "31",
+        ("31",),
     ),
     "isere": Region(FRANCE, 2154, ("rhone-alpes", "provence-alpes-cote-d-azur"), ISERE_BOX),
     "pyrenees-atlantiques": Region(
@@ -157,6 +175,27 @@ REGIONS = {
         2154,
         ("aquitaine", "midi-pyrenees", "navarra", "pais-vasco", "aragon"),
         PYRENEES_ATLANTIQUES_BOX,
+    ),
+    "hautes-pyrenees-gers": Region(
+        FRANCE,
+        2154,
+        ("midi-pyrenees", "aquitaine", "aragon", "cataluna", "navarra"),
+        WEST_BOX,
+        ("65", "32"),
+    ),
+    "ariege-aude-tarn": Region(
+        FRANCE,
+        2154,
+        ("midi-pyrenees", "languedoc-roussillon", "cataluna"),
+        EAST_BOX,
+        ("09", "11", "81"),
+    ),
+    "piedmont": Region(
+        PIEDMONT,
+        32632,
+        ("nord-ovest", "nord-est", "rhone-alpes", "provence-alpes-cote-d-azur", "switzerland"),
+        PIEDMONT_BOX,
+        istat=1,
     ),
     "liguria": Region(
         ITALY,

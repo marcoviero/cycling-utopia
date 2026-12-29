@@ -713,3 +713,12 @@ Checks 3, 5, 8 and 9 apply as they are, 7 with Ligurian communes. Check 5 compar
   - Checks 3, 5, 7, 8 and 9 apply as they are. Check 5 can only compare where a finer model exists: along the French and Swiss borders.
   - A failed check 13 or 14 is recorded and shown on the page. It doesn't stop the ranking this time, because the regions' own figures are used where they exist.
   - The loops shown follow the rule of 2026-12-28.
+- 2026-12-29: **check 14 passes: the traffic settings hold in both new French departments with counts,** unchanged. Limits: typical error 2.0, lean 0.67 to 1.5.
+  - **Aude, 1,129 sites: typical error 1.53, lean 1.00.** On its 505 minor-road sites 1.68 (90% range 1.59 to 1.77) and 0.99, better than in Haute-Garonne, where the settings were fitted.
+  - **Hautes-Pyrénées, 48 sites: 1.63 and 0.87.** Only one is on a minor road, so this says little about small roads there.
+- 2026-12-29: **the region's surface map is left out in Piedmont.** It misses its mark: on small country roads that have both, 89.4% of the length it calls paved is tagged paved (limit 90%), and it finds only 8% of the length tagged unpaved. It seems to call roads paved by default. The estimate is used, as elsewhere.
+- 2026-12-29: **typical speed limits for Piedmont,** by the rule, before the traffic check was run. In mph, country and town: motorway 81 and 56, trunk 56 and 43, primary and secondary 43 and 31, tertiary 31 and 31, unclassified 25 and 31, everything smaller 31. The last is the residential figure in town, since one number serves both. Open roads at the national limit of 90 km/h tend to go untagged, so speeds may be too low there.
+  - 95% of Piedmont's road length was found on the region's map. It gives cars for 90% of the length of primary roads, 87% of secondary, 64% of tertiary and 6% or less of smaller ones.
+- 2026-12-29: **check 13 fails in Piedmont on spread, not on lean.** Against the region's traffic model, the French settings have a typical error of 2.46 on 38,614 minor stretches (limit 2.0) and a lean of 1.05 (0.67 to 1.5). On bigger roads it is 1.93 and 1.30.
+  - By class in the country: primary 1.64 and 0.96, secondary 2.07 and 1.17, tertiary 2.15 and 1.12. Residential streets in town come out at a third of the model's figure, but it only covers the busier ones.
+  - Two models are compared here, so both add to the spread. Nothing is fitted to it. As written beforehand, the region's figures are used where they exist, and the French settings elsewhere.

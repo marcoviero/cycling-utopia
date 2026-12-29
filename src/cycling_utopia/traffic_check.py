@@ -48,7 +48,7 @@ def compare(region: str) -> pd.DataFrame:
     table = table_traffic(road, REGIONS[region].country)
     at = shapely.get_coordinates(counts.geometry.to_numpy())
     return pd.DataFrame({
-        "place": counts["place"].to_numpy(), "cars": counts["cars"].to_numpy(),
+        "place": counts["place"].to_numpy(), "source": counts["source"].to_numpy(), "cars": counts["cars"].to_numpy(),
         "year": counts["year"].to_numpy(), "kind": base_class(road["highway"]).to_numpy(),
         "town": road["urban"].to_numpy(bool), "table": table["middle"].to_numpy(),
         "flow": road["flow"].to_numpy(), "x": at[:, 0], "y": at[:, 1],
@@ -70,6 +70,14 @@ def report(found: pd.DataFrame, column: str = "estimate") -> pd.DataFrame:
         if m.sum() >= 5
     }
     return pd.DataFrame(rows).T
+
+
+def verdict_of(found: pd.DataFrame) -> dict:
+    return verdict(found["estimate"].to_numpy(), found["cars"].to_numpy()) if len(found) else {}
+
+
+def rounded(numbers: dict) -> dict:
+    return {k: round(float(v), 2) for k, v in numbers.items()}
 
 
 def adjusted(found: pd.DataFrame, trips: float, table: dict) -> np.ndarray:
@@ -131,6 +139,10 @@ def main(region: str) -> None:
     minor = found["kind"].isin(MINOR)
     squares = np.floor(found.loc[minor, ["x", "y"]] / SQUARE_M).drop_duplicates()
     print(f"minor roads lie in {len(squares)} squares of 10 km")
+    if found["source"].nunique() > 1:
+        for source, part in found.groupby("source"):
+            print(f"{source}, all: {rounded(verdict_of(part))}")
+            print(f"{source}, minor: {rounded(verdict_of(part[part['kind'].isin(MINOR)]))}")
 
 
 if __name__ == "__main__":

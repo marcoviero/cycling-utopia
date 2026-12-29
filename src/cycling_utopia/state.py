@@ -393,7 +393,12 @@ def main(state: str) -> None:
         raise ValueError(f"measured {len(measured)} of {len(s)} streets")
     s[BLOCK_MEASURES] = measured
     if country.european:
-        s["published"] = french_counts.published(state, s)
+        if state == "piedmont":
+            from cycling_utopia import piedmont  # it needs this module
+
+            s["published"] = np.where(s["car_ok"], piedmont.matched(s)["cars"], np.nan)
+        else:
+            s["published"] = french_counts.published(state, s)
     heights = pd.concat(
         [pd.read_parquet(f) for f in sorted((folder / "blocks").glob("nodes-*.parquet"))]
     )

@@ -50,23 +50,56 @@ def pyrenees_atlantiques() -> pd.DataFrame:
     )  # fmt: skip
 
 
+def hautes_pyrenees() -> pd.DataFrame:
+    table = gpd.read_file(RAW / "counts/hautes-pyrenees.geojson")
+    return table.assign(
+        cars=pd.to_numeric(table["mja_tv"]), year=pd.to_numeric(table["annee"]),
+        place=table["id_pme"], geometry=shapely.get_geometry(table.geometry, 0),
+    )  # fmt: skip
+
+
+def aude() -> pd.DataFrame:
+    """Points, and sections of road, each placed at its middle."""
+    points = gpd.read_file(RAW / "counts/aude-points.geojson")
+    sections = gpd.read_file(RAW / "counts/aude-sections.geojson")
+    ends = sections[["prd", "abd", "prf", "abf"]].astype(str).agg("_".join, axis=1)
+    sections = sections.to_crs(REGIONS["ariege-aude-tarn"].projection)
+    sections["geometry"] = sections.geometry.interpolate(0.5, normalized=True)
+    both = pd.concat([
+        points.assign(place=points["nom_station"]),
+        sections.to_crs(points.crs).assign(place=sections["route"] + "_" + ends),
+    ])  # fmt: skip
+    return both.assign(
+        cars=both["mja"].astype(float), year=both["annee_comptage"].astype(float),
+        route=both["route"].str.split().str[-1],
+    )  # fmt: skip
+
+
 COUNTS = {
-    "haute-garonne": haute_garonne,
-    "isere": isere,
-    "pyrenees-atlantiques": pyrenees_atlantiques,
+    "haute-garonne": (haute_garonne,),
+    "isere": (isere,),
+    "pyrenees-atlantiques": (pyrenees_atlantiques,),
+    "hautes-pyrenees-gers": (hautes_pyrenees, haute_garonne, pyrenees_atlantiques),
+    "ariege-aude-tarn": (aude, haute_garonne),
 }
 
 
 def sites(region: str) -> gpd.GeoDataFrame:
     """The latest count since 2012 at each place."""
     if region == "tuscany":
-        from cycling_utopia.italian_counts import tuscany as read  # it needs this module
+        from cycling_utopia.italian_counts import tuscany  # it needs this module
+
+        readers = (tuscany,)
     else:
-        read = COUNTS[region]
-    table = read().to_crs(REGIONS[region].projection)
+        readers = COUNTS[region]
+    crs = REGIONS[region].projection
+    columns = ["route", "cars", "year", "place", "source", "geometry"]
+    table = pd.concat(
+        [read().to_crs(crs).assign(source=read.__name__)[columns] for read in readers]
+    )
     table = table[(table["cars"] > 0) & (table["year"] >= SINCE)]
-    latest = table.sort_values("year").drop_duplicates("place", keep="last")
-    return latest.reset_index(drop=True)[["route", "cars", "year", "place", "geometry"]]
+    latest = table.sort_values("year").drop_duplicates(["source", "place"], keep="last")
+    return latest.reset_index(drop=True)
 
 
 def route_numbers(region: str) -> pd.Series:

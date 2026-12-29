@@ -13,6 +13,7 @@ Elevation is fetched block by block, as in the US.
 import json
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -48,12 +49,19 @@ SPAIN = (
     "&coverageId=Elevacion25830_5&subset=x({},{})&subset=y({},{})"
     "&format=application/asc&scalefactor=0.5"
 )
+SWITZERLAND = (
+    "https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissalti3d/items"
+    "?bbox={:.5f},{:.5f},{:.5f},{:.5f}&limit=100"
+)
+SWISS_TILE = "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/{0}/{0}_2_2056_5728.tif"
+SWISS_NAME = re.compile(r"swissalti3d_(\d{4})_(\d{4})-(\d{4})")
+SWISS_GRID, SWISS_TILE_M, SWISS_AT_ONCE = 2056, 1_000, 6
 FRENCH_GRID, SPANISH_GRID, ITALIAN_GRID, EUROPEAN_GRID = 2154, 25830, 32632, 3035
 HEIGHT_STEP_M = 10
 IGN_TILE, SPANISH_TILE = 4_000, 1_000  # cells a side in one request
 NO_HEIGHT = -9_999.0
 NEAR_ROADS_M = 60
-LOWEST_M = -20  # nothing in France, Spain or Italy that has a road is lower
+LOWEST_M = -20  # nothing in these countries that has a road is lower
 BLENDED_CELLS, SMALL_GAP_CELLS = 2, 5
 LAND_STEP_M = 30  # as NLCD
 # CORINE classes counted as natural: forest, grassland, moor, scrub, bare land, wetland, water.
@@ -207,6 +215,62 @@ def fill_from_spain(heights: np.ndarray, transform, wanted: np.ndarray) -> None:
         target[use] = piece[use]
 
 
+def swiss_tiles(bounds) -> dict[tuple[int, int], str]:
+    """The newest swissALTI3D tile for each square km that touches these degrees."""
+    url, found = SWITZERLAND.format(*bounds), {}
+    while url:
+        page = json.loads(fetch(url))
+        for item in page["features"]:
+            year, east, north = map(int, SWISS_NAME.fullmatch(item["id"]).groups())
+            found[east, north] = max(found.get((east, north), (0, "")), (year, item["id"]))
+        url = next((link["href"] for link in page["links"] if link["rel"] == "next"), None)
+    return {place: name for place, (_, name) in found.items()}
+
+
+def swiss_heights(name: str) -> np.ndarray:
+    """One square km from the 2 m bare-ground model, averaged to 10 m."""
+    with MemoryFile(fetch(SWISS_TILE.format(name))) as memory, memory.open() as raster:
+        data = raster.read(1).astype("float32")
+        data[(data == raster.nodata) | (data < LOWEST_M)] = np.nan
+    if data.shape != (500, 500):
+        raise OSError(f"{name} has shape {data.shape}")
+    return averaged(data, 5)
+
+
+def fill_from_switzerland(heights: np.ndarray, transform, wanted: np.ndarray, crs: int) -> None:
+    """Fill the wanted empty cells from the Swiss model. Changes `heights`."""
+    if not wanted.any():
+        return
+    row, col = np.nonzero(wanted)
+    x, y = transform * (col + 0.5, row + 0.5)
+    sx, sy = Transformer.from_crs(crs, SWISS_GRID, always_xy=True).transform(x, y)
+    needed = np.unique(np.floor(np.column_stack([sx, sy]) / SWISS_TILE_M).astype(int), axis=0)
+    lon, lat = Transformer.from_crs(crs, 4326, always_xy=True).transform(x, y)
+    there = swiss_tiles((lon.min(), lat.min(), lon.max(), lat.max()))
+    tiles = [(int(e), int(n)) for e, n in needed if (e, n) in there]
+    if not tiles:
+        return
+    west, north = min(e for e, _ in tiles), max(n for _, n in tiles) + 1
+    wide = max(e for e, _ in tiles) + 1 - west
+    high = north - min(n for _, n in tiles)
+    size = SWISS_TILE_M // HEIGHT_STEP_M
+    mosaic = np.full((high * size, wide * size), np.nan, "float32")
+    names = [there[t] for t in tiles]
+    with ThreadPoolExecutor(SWISS_AT_ONCE) as pool:
+        for (e, n), data in zip(tiles, pool.map(swiss_heights, names), strict=True):
+            r, c = (north - n - 1) * size, (e - west) * size
+            mosaic[r : r + size, c : c + size] = data
+    piece = np.full(heights.shape, np.nan, "float32")
+    corner = from_origin(west * SWISS_TILE_M, north * SWISS_TILE_M, HEIGHT_STEP_M, HEIGHT_STEP_M)
+    reproject(
+        mosaic, piece, src_transform=corner, src_crs=CRS.from_epsg(SWISS_GRID),
+        dst_transform=transform, dst_crs=CRS.from_epsg(crs), src_nodata=np.nan,
+        dst_nodata=np.nan, resampling=Resampling.bilinear,
+    )  # fmt: skip
+    use = wanted & np.isnan(heights) & np.isfinite(piece)
+    heights[use] = piece[use]
+
+
 def elevation(box, lines: np.ndarray) -> Path:
     """Heights for a block. The neighboring country is asked only for land near these streets."""
     path = RAW / box.name / "elevation.tif"
@@ -222,6 +286,7 @@ def elevation(box, lines: np.ndarray) -> Path:
         empty &= rasterize(near, heights.shape, transform=transform).astype(bool)
     if italian and empty.any():
         heights = np.where(empty, french_heights(bounds, ITALIAN_GRID), heights)
+        fill_from_switzerland(heights, transform, empty & np.isnan(heights), ITALIAN_GRID)
     elif not italian:
         fill_from_spain(heights, transform, empty)
     heights = close_small_gaps(heights)
