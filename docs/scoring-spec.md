@@ -722,3 +722,6 @@ Checks 3, 5, 8 and 9 apply as they are, 7 with Ligurian communes. Check 5 compar
 - 2026-12-29: **check 13 fails in Piedmont on spread, not on lean.** Against the region's traffic model, the French settings have a typical error of 2.46 on 38,614 minor stretches (limit 2.0) and a lean of 1.05 (0.67 to 1.5). On bigger roads it is 1.93 and 1.30.
   - By class in the country: primary 1.64 and 0.96, secondary 2.07 and 1.17, tertiary 2.15 and 1.12. Residential streets in town come out at a third of the model's figure, but it only covers the busier ones.
   - Two models are compared here, so both add to the spread. Nothing is fitted to it. As written beforehand, the region's figures are used where they exist, and the French settings elsewhere.
+- 2026-12-29: **homes: check 7 passes in Piedmont and fails in both new French areas.** Communes with 200 people or more that have three possible homes near their center: Piedmont 99.6%, Hautes-Pyrénées and Gers 92.6%, Ariège, Aude and Tarn 91.0% (limit 95%). Smaller ones: 94.8%, 81.6% and 72.4% (limit 75%).
+  - Villages there are often mapped with few residential streets, so some have no homes to score, and their cells may be missing from the map. That leaves places out, but doesn't change the scores of the rest. The rule isn't changed.
+  - Cells to score: Piedmont 880, west 390, east 633.
