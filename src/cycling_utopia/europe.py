@@ -44,6 +44,7 @@ TINITALY = (
     "https://tinitaly.pi.ingv.it/TINItaly_1_1/wcs?service=WCS&version=2.0.1&request=GetCoverage"
     "&coverageId=TINItaly_1_1__tinitaly_dem&subset=E({},{})&subset=N({},{})&format=image/tiff"
 )
+TINITALY_EDGE = (312_500, 3_930_000, 1_320_000, 5_222_500)  # west, south, east, north
 SPAIN = (
     "https://servicios.idee.es/wcs-inspire/mdt?service=WCS&version=2.0.1&request=GetCoverage"
     "&coverageId=Elevacion25830_5&subset=x({},{})&subset=y({},{})"
@@ -60,6 +61,7 @@ FRENCH_GRID, SPANISH_GRID, ITALIAN_GRID, EUROPEAN_GRID = 2154, 25830, 32632, 303
 HEIGHT_STEP_M = 10
 IGN_TILE, SPANISH_TILE = 4_000, 1_000  # cells a side in one request
 NO_HEIGHT = -9_999.0
+SPANISH_TRIES = 4
 NEAR_ROADS_M = 60
 LOWEST_M = -20  # nothing in these countries that has a road is lower
 BLENDED_CELLS, SMALL_GAP_CELLS = 2, 5
@@ -138,13 +140,21 @@ def italian_heights(bounds) -> np.ndarray:
     """TINITALY 1.1, bare ground, on its own 10 m grid. The sea has no heights."""
 
     def tile(box, h: int, w: int) -> np.ndarray:
-        west, south, east, north = box
+        # The server cuts its answer at the edge of its map, or fails beyond it.
+        west, south = max(box[0], TINITALY_EDGE[0]), max(box[1], TINITALY_EDGE[1])
+        east, north = min(box[2], TINITALY_EDGE[2]), min(box[3], TINITALY_EDGE[3])
+        whole = np.full((h, w), NO_HEIGHT, "float32")
+        if west >= east or south >= north:
+            return whole
         answer = fetch(TINITALY.format(west, east, south, north))
         with MemoryFile(answer) as memory, memory.open() as raster:
             data, corner = raster.read(1), raster.transform
-        if data.shape != (h, w) or (corner.c, corner.f) != (west, north):
+        rows, cols = (north - south) // HEIGHT_STEP_M, (east - west) // HEIGHT_STEP_M
+        if data.shape != (rows, cols) or (corner.c, corner.f) != (west, north):
             raise OSError(f"TINITALY sent {data.shape} at {corner.c}, {corner.f}")
-        return data
+        r, c = (box[3] - north) // HEIGHT_STEP_M, (west - box[0]) // HEIGHT_STEP_M
+        whole[r : r + rows, c : c + cols] = data
+        return whole
 
     return in_tiles(bounds, tile)
 
@@ -177,10 +187,21 @@ def read_text_grid(answer: bytes) -> tuple[np.ndarray, float, float, float]:
     }
     rows, cols, step = int(head["nrows"]), int(head["ncols"]), head["cellsize"]
     lines = [line for line in text.splitlines() if re.match(r"\s*-?\d", line)][:rows]
+    if len(lines) != rows or any(len(line.split()) != cols for line in lines):
+        raise OSError(f"Spanish heights are incomplete: {len(lines)} of {rows} rows")
     data = np.array([np.array(line.split(), "float32") for line in lines])
-    if data.shape != (rows, cols):
-        raise OSError(f"Spanish heights have shape {data.shape}, not {(rows, cols)}")
     return data, head["xllcorner"], head["yllcorner"] + rows * step, step
+
+
+def spanish_heights(box) -> tuple[np.ndarray, float, float, float]:
+    """One square from the Spanish model. The server sometimes stops halfway, so ask again."""
+    for attempt in range(SPANISH_TRIES):
+        try:
+            return read_text_grid(fetch(SPAIN.format(*box)))
+        except OSError:
+            if attempt == SPANISH_TRIES - 1:
+                raise
+    raise AssertionError("not reached")
 
 
 def fill_from_spain(heights: np.ndarray, transform, wanted: np.ndarray) -> None:
@@ -195,7 +216,7 @@ def fill_from_spain(heights: np.ndarray, transform, wanted: np.ndarray) -> None:
     for i, j in tiles:
         # Slightly wider than the tile, so that neighbors meet.
         box = i * size - 50, (i + 1) * size + 50, j * size - 50, (j + 1) * size + 50
-        data, left, top, step = read_text_grid(fetch(SPAIN.format(*box)))
+        data, left, top, step = spanish_heights(box)
         data = without_blends(data)
         here = (np.floor(sx / size) == i) & (np.floor(sy / size) == j)
         part = (
