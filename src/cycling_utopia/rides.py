@@ -8,6 +8,8 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+from scipy.sparse.csgraph import dijkstra
+from scipy.spatial import cKDTree
 
 from cycling_utopia import score
 from cycling_utopia.connectors import RidingNetwork
@@ -18,6 +20,13 @@ MAX_SHARED = 0.5  # of a ride's km that may repeat a better ride
 N_RIDES = 3
 CELL_M = 500  # keep the best candidate per cell of this size
 MAX_TRACED = 150
+
+# Loops, for the routes shown. The scores don't use any of this.
+REPEAT_DISCOUNT = 0.15  # taken off a ride that is there-and-back all the way
+LOOP_TURNS, LOOP_TURN_CELL_M = 40, 2_500  # turning points tried, one per cell of this size
+RIDDEN_COST = 4  # how much dearer a road already ridden is on the way home
+LOOP_SEARCH = 3  # which of SEARCHES the way home uses
+REPEAT_STEP_M, REPEAT_NEAR_M, REPEAT_APART_M = 50, 40, 300
 
 CLIMB_GRADE, CLIMB_DIP_M = 0.03, 10
 
@@ -185,6 +194,19 @@ class RideFinder:
 
     def best_rides(self, door: int, ride_m: float, most: int = N_RIDES) -> list[Ride]:
         """Up to `most` good rides that are at least half different, best first."""
+        rides = self.candidates(door, ride_m)
+        return pick_different(sorted(rides, key=lambda r: -r.value), self.riding, most)
+
+    def rides_to_show(self, door: int, ride_m: float, most: int = N_RIDES) -> list[Ride]:
+        """Like best_rides, but with more loops to pick from and a discount for repeated roads."""
+        rides = self.candidates(door, ride_m) + self.loops(door, ride_m)
+        for ride in rides:
+            ride.raw["repeated"] = self.repeated(ride.arcs)
+        rides.sort(key=lambda r: -r.value * (1 - REPEAT_DISCOUNT * r.raw["repeated"]))
+        return pick_different(rides, self.riding, most)
+
+    def candidates(self, door: int, ride_m: float) -> list[Ride]:
+        """The most promising rides out by one route and home by the same or another."""
         near = np.flatnonzero(np.hypot(*(self.xy - self.xy[door]).T) <= ride_m / 2)
         out_trees, back_trees = (
             [router.tree(door) for router in routers] for routers in self.routers[ride_m]
@@ -213,8 +235,71 @@ class RideFinder:
         table["cx"], table["cy"] = cell.T
         table = table.sort_values("value", ascending=False, kind="stable")
         table = table.drop_duplicates(["cx", "cy"]).head(MAX_TRACED)
-        rides = [self.trace(out_trees[r.i], back_trees[r.j], r.at) for r in table.itertuples()]
-        return pick_different(sorted(rides, key=lambda r: -r.value), self.riding, most)
+        return [self.trace(out_trees[r.i], back_trees[r.j], r.at) for r in table.itertuples()]
+
+    def loops(self, door: int, ride_m: float) -> list[Ride]:
+        """Rides whose way home avoids the roads of the way out, where there is another way."""
+        routers, arcs = self.routers[ride_m][0], self.riding.arcs
+        near = np.flatnonzero(np.hypot(*(self.xy - self.xy[door]).T) <= ride_m / 2)
+        climb_guess = np.maximum(self.z[near] - self.z[door], 0)
+        trees, found = [router.tree(door) for router in routers], []
+        for i, tree in enumerate(trees):
+            # As if there and back. Leave room for a longer way home, which may be less busy.
+            total = dict(zip(MEASURES, 2 * tree.total(self.measures)[near].T, strict=True))
+            ok = np.flatnonzero(
+                (total["length"] <= ride_m)
+                & (total["length"] >= 0.5 * ride_m)
+                & (total["busy"] <= 2 * self.riding.rules.busy_budget_m)
+            )
+            if len(ok):
+                total = {k: v[ok] for k, v in total.items()}
+                parts = ride_scores(total, climb_guess[ok], self.weather[door])
+                value = ride_values(total, parts, self.weights)
+                found.append(pd.DataFrame({"at": near[ok], "i": i, "value": value}))
+        if not found:
+            return []
+        table = pd.concat(found, ignore_index=True)
+        cell = (self.xy[table["at"]] // LOOP_TURN_CELL_M).astype(int)
+        table["cx"], table["cy"] = cell.T
+        table = table.sort_values("value", ascending=False, kind="stable")
+        table = table.drop_duplicates(["cx", "cy"]).head(LOOP_TURNS)
+        router, rides = routers[LOOP_SEARCH], []
+        street = arcs.street[router.best]
+        for row in table.itertuples():
+            going = walk(trees[row.i].arc, trees[row.i].parent, row.at)
+            ridden = np.isin(street, arcs.street[going])
+            graph = router.graph.copy()
+            graph.data = graph.data * np.where(ridden, RIDDEN_COST, 1)
+            cost, parent = dijkstra(graph, indices=row.at, return_predecessors=True)
+            if not np.isfinite(cost[door]):
+                continue
+            arc = np.full(router.n_nodes, -1)
+            reached = np.flatnonzero(parent >= 0)
+            wanted = parent[reached].astype(np.int64) * router.n_nodes + reached
+            arc[reached] = router.best[np.searchsorted(router.keys, wanted)]
+            path = np.concatenate([going, walk(arc, parent, door)])
+            length, busy = self.measures[path][:, [0, MEASURES.index("busy")]].sum(axis=0)
+            fits = SHORTEST_RIDE * ride_m <= length <= ride_m
+            if fits and busy <= self.riding.rules.busy_budget_m:
+                rides.append(self.measured(path))
+        return rides
+
+    def repeated(self, path: np.ndarray) -> float:
+        """Share of a ride within a few metres of another part of it, such as the way out.
+
+        The other side of a divided road counts, and so does a path beside the road. Streets are
+        taken as straight between junctions.
+        """
+        arcs, length = self.riding.arcs, self.riding.length[self.riding.arcs.street[path]]
+        along = np.concatenate([[0], np.cumsum(length)])
+        at = np.arange(0, along[-1], REPEAT_STEP_M)
+        nodes = self.xy[np.append(arcs.tail[path], arcs.head[path[-1]])]
+        xy = np.column_stack([np.interp(at, along, nodes[:, k]) for k in (0, 1)])
+        a, b = cKDTree(xy).query_pairs(REPEAT_NEAR_M, output_type="ndarray").T
+        far = np.abs(at[a] - at[b]) > REPEAT_APART_M
+        again = np.zeros(len(at), bool)
+        again[a[far]] = again[b[far]] = True
+        return float(again.mean())
 
     def trace(self, out_tree, back_tree, turn: int) -> Ride:
         going, node = [], turn
@@ -225,7 +310,10 @@ class RideFinder:
         while back_tree.arc[node] >= 0:
             coming.append(back_tree.arc[node])
             node = back_tree.parent[node]
-        path = np.array(going[::-1] + coming)
+        return self.measured(np.array(going[::-1] + coming))
+
+    def measured(self, path: np.ndarray) -> Ride:
+        """A ride along these arcs, with its scores."""
         arcs = self.riding.arcs
         totals = dict(zip(MEASURES, self.measures[path].sum(axis=0), strict=True))
         z = self.z[np.append(arcs.tail[path], arcs.head[path[-1]])]
@@ -250,6 +338,15 @@ class RideFinder:
             / 1000,
         }
         return Ride(path, parts, raw, float(ride_values(totals, parts, self.weights)))
+
+
+def walk(arc: np.ndarray, parent: np.ndarray, end: int) -> np.ndarray:
+    """The arcs from a tree's source to a node, in riding order."""
+    path, node = [], end
+    while arc[node] >= 0:
+        path.append(arc[node])
+        node = parent[node]
+    return np.array(path[::-1], dtype=int)
 
 
 def pick_different(rides: list[Ride], riding: RidingNetwork, most: int = N_RIDES) -> list[Ride]:

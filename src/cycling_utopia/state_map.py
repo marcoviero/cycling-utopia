@@ -169,7 +169,7 @@ def cell_routes(state: str, pass_name: str, q: int, r: int, x: float, y: float) 
     rows = []
     for ride_m in RIDE_MIX:
         finder.prepare(np.array([door]), ride_m)
-        found = finder.best_rides(door, ride_m, SAVED_RIDES.get(state, MORE_RIDES))
+        found = finder.rides_to_show(door, ride_m, SAVED_RIDES.get(state, MORE_RIDES))
         for rank, ride in enumerate(worth_showing(found), start=1):
             line = shapely.to_wkb(ride_line(ride, network, finder, lines))
             used = network.streets.iloc[finder.riding.arcs.street[ride.arcs]]
@@ -215,7 +215,7 @@ def packed_route(row, state: str) -> dict:
     return {
         "score": round(row.value, 2), "km": round(row.ride_km, 1), "climb": round(row.climb_per_km * row.ride_km),
         "stops": round(row.stops_per_km * row.ride_km), "line": encode(degrees),
-        "gravel": round(row.gravel_km), "guessed": round(100 * row.surface_guessed_km / row.ride_km),
+        "repeated": round(row.repeated, 2), "gravel": round(row.gravel_km), "guessed": round(100 * row.surface_guessed_km / row.ride_km),
     }  # fmt: skip
 
 

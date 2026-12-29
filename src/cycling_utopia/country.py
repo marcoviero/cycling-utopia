@@ -143,6 +143,7 @@ REGIONS = {
     "oregon": Region(UNITED_STATES, 2991),
     "georgia": Region(UNITED_STATES, 26967),
     "washington": Region(UNITED_STATES, 32149),
+    "pennsylvania": Region(UNITED_STATES, 32129),
     "haute-garonne": Region(
         FRANCE,
         2154,

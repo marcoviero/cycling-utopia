@@ -9,6 +9,7 @@ from cycling_utopia.rides import (
     CLIMB_DIP_M,
     CLIMB_GRADE,
     MEASURES,
+    REPEAT_DISCOUNT,
     SHORTEST_RIDE,
     RideFinder,
     biggest_climb,
@@ -124,3 +125,31 @@ def test_bleak_surroundings_make_a_street_miserable_and_ugly():
     share = column["misery"][arc] / column["length"][arc]
     assert share.tolist() == [1, 0, 0]
     assert (column["scenery"][arc] / column["length"][arc])[2] == pytest.approx(0.5)
+
+
+def test_a_loop_is_shown_first_when_it_is_about_as_good():
+    network = quiet_mesh()
+    finder, door = finder_for(network), central_door(network)
+    finder.prepare(np.array([door]), 33_000)
+    first = finder.rides_to_show(door, 33_000)[0]
+    assert first.raw["repeated"] < 0.3
+    best = finder.best_rides(door, 33_000)[0]
+    assert first.value >= (1 - REPEAT_DISCOUNT) * best.value
+    tail, head = finder.riding.arcs.tail[first.arcs], finder.riding.arcs.head[first.arcs]
+    assert tail[0] == door and head[-1] == door and (head[:-1] == tail[1:]).all()
+
+
+def test_repeated_share_counts_the_way_back():
+    network = quiet_mesh()
+    finder, door = finder_for(network), central_door(network)
+    arcs, path, node = finder.riding.arcs, [], door
+    for _ in range(8):  # eight streets out and the same eight back
+        arc = next(a for a in np.flatnonzero(arcs.tail == node) if arcs.street[a] not in
+                   arcs.street[path])  # fmt: skip
+        path.append(arc)
+        node = arcs.head[arc]
+    back = [
+        np.flatnonzero((arcs.street == arcs.street[a]) & (arcs.tail == arcs.head[a]))[0]
+        for a in path[::-1]
+    ]
+    assert finder.repeated(np.array(path + back)) > 0.7
