@@ -62,6 +62,7 @@ HEIGHT_STEP_M = 10
 IGN_TILE, SPANISH_TILE = 4_000, 1_000  # cells a side in one request
 NO_HEIGHT = -9_999.0
 SPANISH_TRIES = 4
+SPAIN_EDGE = (3.4, 43.5)  # nothing Spanish is east or north of this, in degrees
 NEAR_ROADS_M = 60
 LOWEST_M = -20  # nothing in these countries that has a road is lower
 BLENDED_CELLS, SMALL_GAP_CELLS = 2, 5
@@ -206,10 +207,14 @@ def spanish_heights(box) -> tuple[np.ndarray, float, float, float]:
 
 def fill_from_spain(heights: np.ndarray, transform, wanted: np.ndarray) -> None:
     """Fill the wanted empty cells from the Spanish model, on the French grid. Changes `heights`."""
-    if not wanted.any():
-        return
     row, col = np.nonzero(wanted)
     x, y = transform * (col + 0.5, row + 0.5)
+    # The server refuses squares beyond its map, and Spain isn't there anyway.
+    lon, lat = Transformer.from_crs(FRENCH_GRID, 4326, always_xy=True).transform(x, y)
+    near = (np.asarray(lon) < SPAIN_EDGE[0]) & (np.asarray(lat) < SPAIN_EDGE[1])
+    row, col, x, y = (np.asarray(v)[near] for v in (row, col, x, y))
+    if len(row) == 0:
+        return
     sx, sy = Transformer.from_crs(FRENCH_GRID, SPANISH_GRID, always_xy=True).transform(x, y)
     size = SPANISH_TILE * HEIGHT_STEP_M
     tiles = np.unique(np.floor(np.column_stack([sx, sy]) / size).astype(int), axis=0)
