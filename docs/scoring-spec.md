@@ -742,3 +742,6 @@ Checks 3, 5, 8 and 9 apply as they are, 7 with Ligurian communes. Check 5 compar
     1. every cell of the ten departments;
     2. only the cells in the official Pyrenees massif, if an open list of its communes is found.
   - A joined map is **too diluted** if more than half of the cells it ranks come from one of today's four areas, or if any of the four has no place left in the ranking where people live. The author decides; this only says what would be lost.
+- 2026-12-30: **check 15 can't be done.** Anglet's open data site no longer exists at its published address, and no copy of the counts was found. So small streets around Bayonne and Biarritz have no check of their own.
+- 2026-12-30: **the traffic settings on the counts used for the Atlantic area.** Pyrénées-Atlantiques, 270 sites: typical error 1.52, lean 0.79. Its 41 minor ones: 1.44 and 0.77. Both are within the marks of check 2, and estimates are about 20% lower than the counts. None was found for Landes.
+- 2026-12-30: the official list of massif communes was found (DREAL Occitanie, 2016). It has 1,183 in the Pyrenees, in six departments: Pyrénées-Atlantiques, Hautes-Pyrénées, Haute-Garonne, Ariège, Aude and Pyrénées-Orientales. The last hasn't been scored.
