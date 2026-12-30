@@ -12,6 +12,7 @@ import pandas as pd
 import shapely
 
 from cycling_utopia.areas import INTERIM
+from cycling_utopia.city_counts import CITIES
 from cycling_utopia.country import REGIONS
 from cycling_utopia.french_counts import match, route_numbers, sites
 from cycling_utopia.state import add_people_and_trips, load_roads
@@ -42,16 +43,14 @@ def compare(region: str) -> pd.DataFrame:
     network = load_roads(region)
     add_people_and_trips(region, network)
     s = network.streets
-    if region == "gironde":
-        from cycling_utopia import bordeaux  # its sensors go by street name
-
-        counts = bordeaux.matched(region, s)
-        counts = counts.assign(place=counts["ident"], source="bordeaux")
+    if region in CITIES:
+        counts = CITIES[region](region, s)
+        counts = counts.assign(place=counts["ident"], source=region)
         row = counts["on"].to_numpy()
     else:
         counts = sites(region)
         row = match(counts, s, route_numbers(region))
-    print(f"{len(counts):,} sites, {(row >= 0).sum():,} on a road with the same number or name")
+    print(f"{len(counts):,} sites, {(row >= 0).sum():,} placed on a road")
     counts, road = counts[row >= 0], s.iloc[row[row >= 0]].reset_index(drop=True)
     table = table_traffic(road, REGIONS[region].country)
     at = shapely.get_coordinates(counts.geometry.to_numpy())

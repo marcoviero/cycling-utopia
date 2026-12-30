@@ -173,10 +173,10 @@ def spread(streets: pd.DataFrame, on: np.ndarray, cars: np.ndarray, refs: pd.Ser
 
 def published(region: str, streets: pd.DataFrame) -> np.ndarray:
     """Cars a day in both directions on streets that a count reaches, NaN elsewhere."""
-    if region == "gironde":
-        from cycling_utopia import bordeaux  # it needs this module
+    from cycling_utopia import city_counts  # it needs this module
 
-        return bordeaux.published(region, streets)
+    if region in city_counts.CITIES:
+        return city_counts.published(region, streets)
     if region not in COUNTS:
         return np.full(len(streets), np.nan)
     counts, refs = sites(region), route_numbers(region)

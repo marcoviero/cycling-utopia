@@ -165,6 +165,8 @@ WEST_BOX = (383_000, 6_134_000, 600_000, 6_379_000)
 ATLANTIC_BOX = (267_000, 6_148_000, 515_000, 6_432_000)
 # Gironde, for Bordeaux.
 GIRONDE_BOX = (316_000, 6_304_000, 533_000, 6_551_000)
+# Ille-et-Vilaine, for Rennes.
+RENNES_BOX = (260_000, 6_693_000, 446_000, 6_902_000)
 EAST_BOX = (477_000, 6_119_000, 765_000, 6_390_000)
 # From there to the Mediterranean.
 PYRENEES_ORIENTALES_BOX = (550_000, 6_090_000, 760_000, 6_248_000)
@@ -213,6 +215,13 @@ REGIONS = {
         ("aquitaine", "poitou-charentes", "midi-pyrenees"),
         GIRONDE_BOX,
         ("33",),
+    ),
+    "ille-et-vilaine": Region(
+        FRANCE,
+        2154,
+        ("bretagne", "pays-de-la-loire", "basse-normandie"),
+        RENNES_BOX,
+        ("35",),
     ),
     "ariege-aude-tarn": Region(
         FRANCE,
