@@ -150,6 +150,8 @@ ISERE_BOX = (791_000, 6_358_000, 1_010_000, 6_579_000)
 PYRENEES_ATLANTIQUES_BOX = (267_000, 6_148_000, 504_000, 6_329_000)
 # Its neighbors: Hautes-Pyrénées and Gers in the west, and Ariège, Aude and Tarn in the east.
 WEST_BOX = (383_000, 6_134_000, 600_000, 6_379_000)
+# From there to the Atlantic: Pyrénées-Atlantiques and Landes.
+ATLANTIC_BOX = (267_000, 6_148_000, 515_000, 6_432_000)
 EAST_BOX = (477_000, 6_119_000, 765_000, 6_390_000)
 # Liguria and at least 45 km around it, and Tuscany for its traffic counts, on the UTM 32 grid.
 LIGURIA_BOX = (334_000, 4_803_000, 630_000, 4_993_000)
@@ -182,6 +184,13 @@ REGIONS = {
         ("midi-pyrenees", "aquitaine", "aragon", "cataluna", "navarra"),
         WEST_BOX,
         ("65", "32"),
+    ),
+    "pyrenees-atlantiques-landes": Region(
+        FRANCE,
+        2154,
+        ("aquitaine", "midi-pyrenees", "navarra", "pais-vasco", "aragon"),
+        ATLANTIC_BOX,
+        ("64", "40"),
     ),
     "ariege-aude-tarn": Region(
         FRANCE,

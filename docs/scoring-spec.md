@@ -735,3 +735,10 @@ Checks 3, 5, 8 and 9 apply as they are, 7 with Ligurian communes. Check 5 compar
   - **Everywhere:** Alto (0.98), Ourde (0.91) and Vignevieille (0.96).
   - **Turin:** 0.57 in the center, lower to the south and west, 0.71 to 0.82 in the hills across the Po, and 0.88 to 0.92 at the foot of the Alps. Lanzo Torinese, Almese and Caprie are 5th to 7th among Piedmont's places with 5,000 people or more.
   - Haute-Garonne and Liguria now list loops first too. Their scores are unchanged.
+- 2026-12-30: **on to the Atlantic, as the author chose: Pyrénées-Atlantiques and Landes, scored as one area,** with Bayonne and Biarritz. Written before anything there was scored. Everything is as in the other French areas, and rides may cross into Spain. Counts come from Pyrénées-Atlantiques and Hautes-Pyrénées. The first of these already served as a test of the traffic settings (check 2).
+  - **Check 15, the traffic settings on Anglet's own counts.** The town, between Bayonne and Biarritz, publishes counts of its streets. Marks as in check 2: typical error at most 2.0 and lean between 0.67 and 1.5, on streets counted since 2012, small ones reported separately. Written before the numbers were opened. The counts are only a check and aren't used in the scores. A failure is shown on the page and doesn't stop the ranking.
+  - Checks 3, 5, 7, 8 and 9 apply as they are.
+  - **Should the French maps become one, called the Pyrenees?** The author asked whether that makes sense or is too diluted. The four areas share one grid, one set of rules and one set of traffic settings, so their scores can be compared and joined without scoring again. Two ways are compared, each with the usual rule of the best quarter, up to 300:
+    1. every cell of the ten departments;
+    2. only the cells in the official Pyrenees massif, if an open list of its communes is found.
+  - A joined map is **too diluted** if more than half of the cells it ranks come from one of today's four areas, or if any of the four has no place left in the ranking where people live. The author decides; this only says what would be lost.
