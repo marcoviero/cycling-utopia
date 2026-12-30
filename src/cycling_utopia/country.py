@@ -141,6 +141,17 @@ class Region:
     box: tuple[float, float, float, float] | None = None
     departments: tuple[str, ...] = ()  # in France: homes are only looked for here
     istat: int | None = None  # the same in Italy, the number of the region
+    # Scored areas shown together on one map. They share a grid, so nothing is scored again.
+    joins: tuple[str, ...] = ()
+
+
+def joined(regions: dict[str, Region], *names: str) -> Region:
+    """One map of several scored areas."""
+    parts = [regions[name] for name in names]
+    if len({(part.country.name, part.projection) for part in parts}) > 1:
+        raise ValueError(f"{names} don't share rules and a grid")
+    departments = sum((part.departments for part in parts), ())
+    return Region(parts[0].country, parts[0].projection, departments=departments, joins=names)
 
 
 # Haute-Garonne and 45 km around it, on the French grid.
@@ -223,4 +234,9 @@ REGIONS = {
         istat=7,
     ),
     "tuscany": Region(ITALY, 32632, ("centro", "nord-est", "nord-ovest"), TUSCANY_BOX, istat=9),
+}
+REGIONS |= {
+    "pyrenees-west": joined(REGIONS, "pyrenees-atlantiques-landes"),
+    "pyrenees-center": joined(REGIONS, "hautes-pyrenees-gers", "haute-garonne"),
+    "pyrenees-east": joined(REGIONS, "ariege-aude-tarn", "pyrenees-orientales"),
 }

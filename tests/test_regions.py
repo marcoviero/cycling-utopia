@@ -2,8 +2,10 @@ from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
+import pytest
 
-from cycling_utopia.regions import found_by_chance, group_neighbors, region_table
+from cycling_utopia.country import REGIONS, joined
+from cycling_utopia.regions import found_by_chance, group_neighbors, once, region_table
 from cycling_utopia.search import hex_centre
 from cycling_utopia.state_map import good_rides, reason, weather_text, worth_showing
 
@@ -66,3 +68,17 @@ def test_more_than_three_rides_are_shown_only_when_worth_doing():
     assert worth_showing(rides) == rides[:3]
     rides = [SimpleNamespace(value=v) for v in (0.9, 0.9, 0.8, 0.75, 0.7, 0.69)]
     assert worth_showing(rides) == rides[:5]
+
+
+def test_a_cell_two_areas_share_keeps_its_higher_score():
+    cells = pd.DataFrame(
+        {"q": [0, 1, 1], "r": [0, 0, 0], "total": [0.5, 0.6, 0.7], "area": ["a", "a", "b"]}
+    )
+    kept = once(cells)
+    assert list(zip(kept["q"], kept["total"], kept["area"])) == [(0, 0.5, "a"), (1, 0.7, "b")]
+
+
+def test_joined_maps_only_join_areas_on_one_grid():
+    assert REGIONS["pyrenees-east"].departments == ("09", "11", "81", "66")
+    with pytest.raises(ValueError):
+        joined(REGIONS, "haute-garonne", "liguria")

@@ -22,6 +22,7 @@ from cycling_utopia.areas import INTERIM, ROOT
 from cycling_utopia.build import PROCESSED
 from cycling_utopia.conditions import seasons
 from cycling_utopia.connectors import RidingNetwork
+from cycling_utopia.country import REGIONS
 from cycling_utopia.hexes import ride_line
 from cycling_utopia.map_data import encode
 from cycling_utopia.regions import (
@@ -183,16 +184,30 @@ def cell_routes(state: str, pass_name: str, q: int, r: int, x: float, y: float) 
 
 
 def find_routes(state: str, passes: list[str]) -> None:
-    """Routes for whole rankings, one file each."""
-    split_lines(state)
+    """Routes for whole rankings, one file each. Joined maps reuse their areas' routes."""
+    areas = REGIONS[state].joins or (state,)
+    for area in areas:
+        split_lines(area)
     for name in passes:
         cells = ranking(state, name)
-        jobs = [(state, name, c.q, c.r, c.x, c.y) for c in cells.itertuples()]
+        done = pd.DataFrame(columns=["q", "r", "area"])
+        if REGIONS[state].joins:
+            saved = [PROCESSED / area / f"routes-{name}.parquet" for area in areas]
+            done = pd.concat(
+                [pd.read_parquet(p).assign(area=a) for a, p in zip(areas, saved) if p.exists()]
+            ).merge(cells[["q", "r", "area"]])
+        have = set(zip(done["q"], done["r"], strict=True))
+        jobs = [
+            (c.area, name, c.q, c.r, c.x, c.y) for c in cells.itertuples() if (c.q, c.r) not in have
+        ]
         with ProcessPoolExecutor(ROUTE_WORKERS, mp_context=get_context("spawn")) as pool:
-            found = list(pool.map(cell_routes, *zip(*jobs, strict=True)))
+            found = list(pool.map(cell_routes, *zip(*jobs, strict=True))) if jobs else []
+        if len(done):
+            found.append(done.drop(columns="area"))
         found = pd.concat(found, ignore_index=True)
+        (PROCESSED / state).mkdir(exist_ok=True)
         found.to_parquet(PROCESSED / state / f"routes-{name}.parquet")
-        print(f"{name}: {len(jobs)} cells, {len(found)} routes", flush=True)
+        print(f"{name}: {len(jobs)} cells searched, {len(found)} routes", flush=True)
 
 
 def outline(state: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
@@ -222,10 +237,9 @@ def packed_route(row, state: str) -> dict:
 def view_data(state: str, pass_name: str, number: dict, rings: np.ndarray) -> dict:
     routes = pd.read_parquet(PROCESSED / state / f"routes-{pass_name}.parquet")
     best = ranking(state, pass_name)
-    best["weather"] = cell_weather(state, best)
-    best["good_rides"] = [
-        cell_good_rides(state, pass_name, q, r) for q, r in zip(best["q"], best["r"], strict=True)
-    ]
+    for area, group in best.groupby("area"):
+        best.loc[group.index, "weather"] = cell_weather(area, group)
+    best["good_rides"] = [cell_good_rides(c.area, pass_name, c.q, c.r) for c in best.itertuples()]
     best["i"] = [number[c] for c in zip(best["q"], best["r"], strict=True)]
     drawn: dict = {}
     for row in routes.sort_values("rank").itertuples():

@@ -78,22 +78,39 @@ def group_neighbors(q: np.ndarray, r: np.ndarray) -> np.ndarray:
     return connected_components(links, directed=False)[1]
 
 
+def once(cells: pd.DataFrame) -> pd.DataFrame:
+    """A cell that two joined areas share keeps the higher of its two scores."""
+    if not cells.duplicated(["q", "r"]).any():
+        return cells
+    best = cells.sort_values("total", ascending=False, kind="stable").drop_duplicates(["q", "r"])
+    return best.sort_index(ignore_index=True)
+
+
 def all_cells(state: str, gravel: bool = False) -> pd.DataFrame:
-    """Every scored cell with its first-pass score."""
-    cells = pd.read_parquet(INTERIM / state / "cells.parquet")
-    return cells.merge(
-        summary(state, "first" + GRAVEL * gravel).drop(columns="traffic"), on=["q", "r"]
-    )
+    """Every scored cell with its first-pass score, and the area it was scored in."""
+    found = []
+    for area in REGIONS[state].joins or (state,):
+        cells = pd.read_parquet(INTERIM / area / "cells.parquet")
+        first = summary(area, "first" + GRAVEL * gravel).drop(columns="traffic")
+        found.append(cells.merge(first, on=["q", "r"]).assign(area=area))
+    return once(pd.concat(found, ignore_index=True))
 
 
-def ranking(state: str, pass_name: str) -> pd.DataFrame:
-    """The best cells by second-pass score, with their regions."""
-    scores = summary(state, pass_name)
+def fully_scored(area: str, pass_name: str) -> pd.DataFrame:
+    """Cells of one area with their score at middle, low and high traffic."""
+    scores = summary(area, pass_name)
     middle = scores[scores["traffic"] == "middle"].drop(columns="traffic")
     for level in ("low", "high"):
         other = scores.loc[scores["traffic"] == level, ["q", "r", "total"]]
         middle = middle.merge(other.rename(columns={"total": level}), on=["q", "r"])
-    cells = pd.read_parquet(INTERIM / state / "cells.parquet").merge(middle, on=["q", "r"])
+    cells = pd.read_parquet(INTERIM / area / "cells.parquet")
+    return cells.merge(middle, on=["q", "r"]).assign(area=area)
+
+
+def ranking(state: str, pass_name: str) -> pd.DataFrame:
+    """The best cells by second-pass score, with their regions."""
+    areas = REGIONS[state].joins or (state,)
+    cells = once(pd.concat([fully_scored(a, pass_name) for a in areas], ignore_index=True))
     scored = (all_cells(state, pass_name.endswith(GRAVEL))["people"] >= RANKINGS[pass_name]).sum()
     shown = min(SHOWN_CELLS, round(scored * SHOWN_SHARE))
     best = cells.nlargest(shown, "total").reset_index(drop=True)
