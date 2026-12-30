@@ -104,6 +104,25 @@ def daily_weather(state: str, bounds) -> dict[str, dict[str, np.ndarray]]:
     return state_weather(bounds)
 
 
+def new_weather(state: str) -> None:
+    """Work out the weather at every junction of a finished European region again."""
+    path = INTERIM / state / "ready-nodes.parquet"
+    nodes = pd.read_parquet(path)
+    x, y = nodes["x"].to_numpy(), nodes["y"].to_numpy()
+    lon, lat = Transformer.from_crs(PROJECTION[state], 4326, always_xy=True).transform(x, y)
+    pad = 0.1
+    bounds = (lon.min() - pad, lat.min() - pad, lon.max() + pad, lat.max() + pad)
+    weather = daily_weather(state, bounds)
+    nodes["weather"] = europe.weather_at_height(
+        x, y, nodes["z"], PROJECTION[state], weather, f"{download.YEARS[0]}-01-01"
+    )
+    if nodes["weather"].isna().any():
+        raise ValueError(f"{nodes['weather'].isna().sum()} junctions have no weather")
+    part = path.with_suffix(".part")
+    nodes.to_parquet(part)
+    part.replace(path)
+
+
 def state_weather(bounds) -> dict[str, dict[str, np.ndarray]]:
     """Daily weather for a state, from gridMET's yearly files.
 

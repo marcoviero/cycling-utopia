@@ -36,8 +36,8 @@ from cycling_utopia.country import REGIONS, UNITED_STATES, Country
 from cycling_utopia.hexes import connected
 from cycling_utopia.network import Network
 from cycling_utopia.rides import N_RIDES, score_doors
-from cycling_utopia.score import RIDE_MIX
-from cycling_utopia.state import part_of
+from cycling_utopia.score import RIDE_MIX, WEIGHTS, misery_factor, total_scores
+from cycling_utopia.state import new_weather, part_of
 from cycling_utopia.state_roads import PROJECTION
 from cycling_utopia.traffic import LEVELS
 
@@ -249,6 +249,31 @@ def rescore_cell(scores_file: Path) -> None:
     part.replace(scores_file)
 
 
+def with_weather(rides: pd.DataFrame, weather: pd.Series) -> pd.DataFrame:
+    """Saved rides with the weather their home has now. It is the same for every ride of a home,
+    so the order of a home's rides can't change."""
+    if rides.empty:
+        return rides
+    rides = rides.assign(rideable_days=weather.loc[rides["door"]].to_numpy())
+    parts = {name: rides[name].to_numpy(float) for name in WEIGHTS}
+    return rides.assign(value=total_scores(parts) * misery_factor(rides["miserable_share"]))
+
+
+def reweather(state: str, passes: list[str]) -> None:
+    """Put new weather into a finished region's rides and scores, without searching again."""
+    new_weather(state)
+    # A home's number is its row among the junctions.
+    weather = pd.read_parquet(INTERIM / state / "ready-nodes.parquet", columns=["weather"])[
+        "weather"
+    ].reset_index(drop=True)
+    for name in passes:
+        for path in sorted((PROCESSED / state / name).glob("rides-*.parquet")):
+            part = path.with_suffix(".part")
+            with_weather(pd.read_parquet(path), weather).to_parquet(part)
+            part.replace(path)
+    rescore(state, passes)
+
+
 def rescore(state: str, passes: list[str]) -> None:
     files = [f for p in passes for f in sorted((PROCESSED / state / p).glob("scores-*.parquet"))]
     with ProcessPoolExecutor(WORKERS, mp_context=get_context("spawn")) as pool:
@@ -363,6 +388,8 @@ if __name__ == "__main__":
     state_name, step, *passes = sys.argv[1:]
     if step == "rescore":
         rescore(state_name, passes)
+    elif step == "reweather":
+        reweather(state_name, passes)
     else:
         prepare(state_name)
         check_known(state_name) if step == "known" else run_pass(state_name, step)

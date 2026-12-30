@@ -36,6 +36,7 @@ def weather(height: float) -> dict:
         "pr": grid | {"values": np.zeros((days, 1, 1))},
         "tmmx": grid | {"values": 288 + season},
         "tmmn": grid | {"values": 278 + season},
+        "wind": grid | {"values": np.full((days, 1, 1), 2.0)},
         "height": np.array([[height]]),
     }
 
@@ -45,6 +46,18 @@ def test_weather_at_the_cells_own_height_is_not_changed():
     found = europe.weather_at_height([9e5], [6.4e6], [1_000], 2154, data, "2016-01-01")
     own = good_days(*(data[v]["values"] for v in ("pr", "tmmx", "tmmn")), "2016-01-01")
     assert found[0] == pytest.approx(own[0, 0])
+
+
+def test_a_windy_day_is_not_a_good_day():
+    data = weather(1_000)
+    data["wind"]["values"][::3] = 6.0
+    calm, windy = (
+        europe.weather_at_height([9e5], [6.4e6], [1_000], 2154, d, "2016-01-01")[0]
+        for d in (weather(1_000), data)
+    )
+    data["wind"]["values"][::3] = 5.9
+    breezy = europe.weather_at_height([9e5], [6.4e6], [1_000], 2154, data, "2016-01-01")[0]
+    assert windy < 0.8 * calm and breezy == calm
 
 
 def test_a_valley_home_is_warmer_than_its_mountain_cell():

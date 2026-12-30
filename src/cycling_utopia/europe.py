@@ -78,6 +78,7 @@ EOBS = {  # name of the American variable: file, name inside it, and what to add
     "pr": ("precipitation_amount", "rr", 0.0),
     "tmmx": ("maximum_temperature", "tx", 273.15),
     "tmmn": ("minimum_temperature", "tn", 273.15),
+    "wind": ("wind_speed", "fg", 0.0),
 }
 COLDER_PER_M = 0.0065
 HEIGHT_BANDS_M = 50
@@ -447,20 +448,24 @@ def eobs(bounds, years: tuple[int, int]) -> dict[str, dict[str, np.ndarray]]:
 
 def weather_at_height(x, y, z, crs: int, weather: dict, start: str) -> np.ndarray:
     """Weather score at points, each at its own height, from the nearest cell that has data."""
-    rain, high, low = (weather[v]["values"] for v in ("pr", "tmmx", "tmmn"))
+    rain, high, low, wind = (weather[v]["values"] for v in ("pr", "tmmx", "tmmn", "wind"))
     lon, lat = np.meshgrid(weather["pr"]["lon"], weather["pr"]["lat"])
     known = np.isfinite(weather["height"]) & ~np.isnan(rain).any(axis=0)
     known &= ~np.isnan(high).any(axis=0) & ~np.isnan(low).any(axis=0)
+    known &= ~np.isnan(wind).any(axis=0)
     to_metres = Transformer.from_crs(4326, crs, always_xy=True)
     cells = np.column_stack(to_metres.transform(lon[known], lat[known]))
     _, cell = cKDTree(cells).query(np.column_stack([x, y]))
-    rain, high, low = rain[:, known], high[:, known], low[:, known]
+    rain, high, low, wind = (v[:, known] for v in (rain, high, low, wind))
     above = np.asarray(z, float) - weather["height"][known][cell]
     # The score at steps of 50 m, and a straight line between them.
     bottom = np.floor(np.nanmin(above) / HEIGHT_BANDS_M) * HEIGHT_BANDS_M
     steps = np.arange(bottom, np.nanmax(above) + 2 * HEIGHT_BANDS_M, HEIGHT_BANDS_M)
     table = np.array(
-        [good_days(rain, high - h * COLDER_PER_M, low - h * COLDER_PER_M, start) for h in steps]
+        [
+            good_days(rain, high - h * COLDER_PER_M, low - h * COLDER_PER_M, start, wind)
+            for h in steps
+        ]
     )
     place = np.nan_to_num((above - bottom) / HEIGHT_BANDS_M)
     k = np.clip(place.astype(int), 0, len(steps) - 2)

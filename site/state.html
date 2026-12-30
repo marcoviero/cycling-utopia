@@ -61,6 +61,7 @@
 <script>
   const FRENCH = "Also IGN (RGE ALTI), CNIG and SCNE Spain (CC BY 4.0 scne.es), "
     + "Copernicus Land Monitoring Service (CORINE Land Cover, tree cover and imperviousness), E-OBS from the Copernicus Climate Data Store and ECA&D (CC BY 4.0), ";
+  const WIND = " Good days leave out days with an average wind of 22 km/h or more. The wind map used misses some of them, most of all on capes, summits and passes.";
   const PYRENEES = {
     "pyrenees-west": {
       where: "Pyrénées-Atlantiques and Landes",
@@ -77,7 +78,7 @@
     "pyrenees-east": {
       where: "Ariège, Aude, Tarn and Pyrénées-Orientales",
       traffic: "Traffic estimates matched the counts in Aude, on small roads too. No counts were found for the other three.",
-      climbing: "The climbing shown for rides is roughly 11% too high. Rideable days ignore wind, which is often strong around Perpignan and in Aude.",
+      climbing: "The climbing shown for rides is roughly 11% too high.",
       counts: "Aude and Haute-Garonne",
     },
   };
@@ -85,7 +86,7 @@
     const area = PYRENEES[STATE];
     document.getElementById("border").textContent = `This map covers whole departments, not only mountains: ${area.where}. `
       + "Rides may cross into neighboring departments and Spain. The three Pyrenees maps can be compared with each other, "
-      + "but not with American ones yet: the maps used here miss more hedges and garden trees. " + area.traffic + " " + area.climbing;
+      + "but not with American ones yet: the maps used here miss more hedges and garden trees, and American weather leaves out wind. " + area.traffic + " " + area.climbing + WIND;
     document.getElementById("sources").textContent = FRENCH
       + `traffic counts from ${area.counts} (Licence Ouverte), geo.api.gouv.fr and GHSL (European Commission, JRC). All were adapted.`;
   }
@@ -93,7 +94,7 @@
     document.getElementById("border").textContent = "Rides may cross into France, Switzerland and neighboring Italian regions, but homes are only in Piedmont. "
       + "Its scores shouldn't be compared with American ones yet: the maps used here miss more hedges and garden trees. "
       + "On most main roads traffic comes from the region's own traffic model for 2023. On the others it uses settings from France, which failed a check against that model: "
-      + "right on average, but far off on many single roads. The climbing shown for rides is roughly 17% too high.";
+      + "right on average, but far off on many single roads. The climbing shown for rides is roughly 17% too high." + WIND + " It wasn't checked in Italy.";
     document.getElementById("sources").textContent = "Also Regione Piemonte (traffic on BDTRE roads, CC BY 4.0), TINITALY 1.1 (INGV, CC BY 4.0), IGN (RGE ALTI), swisstopo (swissALTI3D), "
       + "Copernicus Land Monitoring Service (CORINE Land Cover, tree cover and imperviousness), E-OBS from the Copernicus Climate Data Store and ECA&D (CC BY 4.0), "
       + "ISTAT (CC BY 4.0) and GHSL (European Commission, JRC). All were adapted.";
@@ -103,7 +104,7 @@
       + "This is a first trial in Italy. Its scores shouldn't be compared with American ones yet: the maps used here miss more hedges and garden trees. "
       + "Traffic uses settings from France. They held on main roads in Tuscany, but failed a check on small roads around Imperia, where they were probably too high. "
       + "Traffic is one yearly average, and the coast is busier in spring and summer. "
-      + "The climbing shown for these rides is roughly 40% too high.";
+      + "The climbing shown for these rides is roughly 40% too high." + WIND + " It wasn't checked in Italy.";
     document.getElementById("sources").textContent = "Also TINITALY 1.1 (INGV, CC BY 4.0), IGN (RGE ALTI), "
       + "Copernicus Land Monitoring Service (CORINE Land Cover, tree cover and imperviousness), E-OBS from the Copernicus Climate Data Store and ECA&D (CC BY 4.0), "
       + "ISTAT (CC BY 4.0) and GHSL (European Commission, JRC). All were adapted.";

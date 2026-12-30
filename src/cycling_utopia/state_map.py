@@ -97,7 +97,8 @@ def cell_weather(state: str, best: pd.DataFrame) -> list[str]:
     if "height" in weather:  # move temperatures to where the homes are
         above = home_heights(state, best) - weather["height"][row, col]
         high, low = high - above * europe.COLDER_PER_M, low - above * europe.COLDER_PER_M
-    found = seasons(rain, high, low, f"{download.YEARS[0]}-01-01")
+    wind = weather["wind"]["values"][:, row, col] if "wind" in weather else None
+    found = seasons(rain, high, low, f"{download.YEARS[0]}-01-01", wind)
     known = ~np.isnan(rain).any(axis=0)
     texts = [weather_text(*values) for values in zip(*found, strict=True)]
     return [t if ok else "poor weather for part of the year" for t, ok in zip(texts, known)]

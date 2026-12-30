@@ -41,9 +41,17 @@ def compare(region: str) -> pd.DataFrame:
     """One row per matched site: its count and the parts of its estimate."""
     network = load_roads(region)
     add_people_and_trips(region, network)
-    s, counts = network.streets, sites(region)
-    row = match(counts, s, route_numbers(region))
-    print(f"{len(counts):,} sites, {(row >= 0).sum():,} on a road with the same number")
+    s = network.streets
+    if region == "gironde":
+        from cycling_utopia import bordeaux  # its sensors go by street name
+
+        counts = bordeaux.matched(region, s)
+        counts = counts.assign(place=counts["ident"], source="bordeaux")
+        row = counts["on"].to_numpy()
+    else:
+        counts = sites(region)
+        row = match(counts, s, route_numbers(region))
+    print(f"{len(counts):,} sites, {(row >= 0).sum():,} on a road with the same number or name")
     counts, road = counts[row >= 0], s.iloc[row[row >= 0]].reset_index(drop=True)
     table = table_traffic(road, REGIONS[region].country)
     at = shapely.get_coordinates(counts.geometry.to_numpy())

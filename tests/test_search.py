@@ -112,3 +112,15 @@ def test_a_cell_with_several_stuck_homes_gets_a_second_look():
         cell(4, [0, 0, 0, 0, 0, 0]),  # no rides at all
     ])  # fmt: skip
     assert search.unlucky(homes, 0.7)["q"].tolist() == [1]
+
+
+def test_new_weather_reaches_every_ride_of_a_home():
+    parts = dict.fromkeys(WEIGHTS, 0.8)
+    rides = pd.DataFrame(
+        [{"door": 5, "value": 0.72, "miserable_share": 0.25, **parts},
+         {"door": 9, "value": 0.80, "miserable_share": 0.0, **parts}]
+    )  # fmt: skip
+    same = search.with_weather(rides, pd.Series({5: 0.8, 9: 0.8}))
+    assert same["value"].tolist() == pytest.approx(rides["value"].tolist())
+    windy = search.with_weather(rides, pd.Series({5: 0.2, 9: 0.8}))
+    assert windy["value"].tolist() == pytest.approx([0.9 * 0.8**0.85 * 0.2**0.15, 0.8])
