@@ -273,7 +273,7 @@ def choose_cells(state: str, pass_name: str) -> pd.DataFrame:
     cells = cells[cells["junctions"] >= MIN_JUNCTIONS]
     step = pass_name.removesuffix(GRAVEL)
     if step == "check":
-        return cells.sample(CHECK_CELLS, random_state=1)
+        return cells.sample(min(CHECK_CELLS, len(cells)), random_state=1)
     if step == "first":
         return cells
     first_name = pass_name.replace(step, "first")

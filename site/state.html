@@ -53,36 +53,41 @@
 <script>
   // state.html?state=oregon. Only known names, since this becomes a file name.
   const STATES = { california: "California", georgia: "Georgia", oregon: "Oregon", pennsylvania: "Pennsylvania", washington: "Washington",
-    piedmont: "Piedmont", liguria: "Liguria", "hautes-pyrenees-gers": "Hautes-Pyrénées and Gers",
-    "haute-garonne": "Haute-Garonne", "ariege-aude-tarn": "Ariège, Aude and Tarn" };
+    piedmont: "Piedmont", liguria: "Liguria", "pyrenees-west": "Western Pyrenees", "pyrenees-center": "Central Pyrenees", "pyrenees-east": "Eastern Pyrenees" };
   const asked = new URLSearchParams(location.search).get("state");
   const STATE = Object.hasOwn(STATES, asked) ? asked : "california";
   document.write(`<script src="state-data-${STATE}.js"><\/script>`);
 </script>
 <script>
-  if (STATE === "haute-garonne") {
-    document.getElementById("border").textContent = "Rides may cross into neighboring departments and Spain, but homes are only in Haute-Garonne. "
-      + "This is a first trial in France. Its scores shouldn't be compared with American ones yet: the maps used here miss more hedges and garden trees, "
-      + "and traffic estimates came out about a quarter too low in the two other departments where they were tested.";
-    document.getElementById("sources").textContent = "Also IGN (RGE ALTI and CORINE Land Cover), CNIG and SCNE Spain (CC BY 4.0 scne.es), "
-      + "Copernicus Land Monitoring Service (tree cover and imperviousness), E-OBS from the Copernicus Climate Data Store and ECA&D (CC BY 4.0), "
-      + "the Haute-Garonne department's traffic counts (Licence Ouverte), geo.api.gouv.fr and GHSL (European Commission, JRC). All were adapted.";
-  }
   const FRENCH = "Also IGN (RGE ALTI), CNIG and SCNE Spain (CC BY 4.0 scne.es), "
     + "Copernicus Land Monitoring Service (CORINE Land Cover, tree cover and imperviousness), E-OBS from the Copernicus Climate Data Store and ECA&D (CC BY 4.0), ";
-  if (STATE === "hautes-pyrenees-gers") {
-    document.getElementById("border").textContent = "Rides may cross into neighboring departments and Spain, but homes are only in Hautes-Pyrénées and Gers. "
-      + "Its scores shouldn't be compared with American ones yet: the maps used here miss more hedges and garden trees. "
-      + "Traffic estimates matched the counts on main roads in Hautes-Pyrénées. Small roads there could hardly be checked, and no counts were found for Gers. The climbing shown for rides is roughly 17% too high.";
+  const PYRENEES = {
+    "pyrenees-west": {
+      where: "Pyrénées-Atlantiques and Landes",
+      traffic: "Traffic estimates passed a check against counts in Pyrénées-Atlantiques, but were about 20% too low there. No counts were found for Landes, or for small streets around Bayonne and Biarritz.",
+      climbing: "The climbing shown for rides is roughly 15% too high.",
+      counts: "Pyrénées-Atlantiques and Hautes-Pyrénées",
+    },
+    "pyrenees-center": {
+      where: "Hautes-Pyrénées, Gers and Haute-Garonne",
+      traffic: "Traffic settings come from counts in Haute-Garonne, and matched those on main roads in Hautes-Pyrénées. Small roads there could hardly be checked, and no counts were found for Gers.",
+      climbing: "The climbing shown for rides is roughly 17% to 19% too high.",
+      counts: "Haute-Garonne, Hautes-Pyrénées and Pyrénées-Atlantiques",
+    },
+    "pyrenees-east": {
+      where: "Ariège, Aude, Tarn and Pyrénées-Orientales",
+      traffic: "Traffic estimates matched the counts in Aude, on small roads too. No counts were found for the other three.",
+      climbing: "The climbing shown for rides is roughly 11% too high. Rideable days ignore wind, which is often strong around Perpignan and in Aude.",
+      counts: "Aude and Haute-Garonne",
+    },
+  };
+  if (Object.hasOwn(PYRENEES, STATE)) {
+    const area = PYRENEES[STATE];
+    document.getElementById("border").textContent = `This map covers whole departments, not only mountains: ${area.where}. `
+      + "Rides may cross into neighboring departments and Spain. The three Pyrenees maps can be compared with each other, "
+      + "but not with American ones yet: the maps used here miss more hedges and garden trees. " + area.traffic + " " + area.climbing;
     document.getElementById("sources").textContent = FRENCH
-      + "traffic counts from the Hautes-Pyrénées, Haute-Garonne and Pyrénées-Atlantiques departments (Licence Ouverte), geo.api.gouv.fr and GHSL (European Commission, JRC). All were adapted.";
-  }
-  if (STATE === "ariege-aude-tarn") {
-    document.getElementById("border").textContent = "Rides may cross into neighboring departments and Spain, but homes are only in Ariège, Aude and Tarn. "
-      + "Its scores shouldn't be compared with American ones yet: the maps used here miss more hedges and garden trees. "
-      + "Traffic estimates matched the counts in Aude, on small roads too. No counts were found for Ariège and Tarn. The climbing shown for rides is roughly 11% too high.";
-    document.getElementById("sources").textContent = FRENCH
-      + "traffic counts from the Aude and Haute-Garonne departments (Licence Ouverte), geo.api.gouv.fr and GHSL (European Commission, JRC). All were adapted.";
+      + `traffic counts from ${area.counts} (Licence Ouverte), geo.api.gouv.fr and GHSL (European Commission, JRC). All were adapted.`;
   }
   if (STATE === "piedmont") {
     document.getElementById("border").textContent = "Rides may cross into France, Switzerland and neighboring Italian regions, but homes are only in Piedmont. "
