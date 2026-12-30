@@ -725,3 +725,13 @@ Checks 3, 5, 8 and 9 apply as they are, 7 with Ligurian communes. Check 5 compar
 - 2026-12-29: **homes: check 7 passes in Piedmont and fails in both new French areas.** Communes with 200 people or more that have three possible homes near their center: Piedmont 99.6%, Hautes-Pyrénées and Gers 92.6%, Ariège, Aude and Tarn 91.0% (limit 95%). Smaller ones: 94.8%, 81.6% and 72.4% (limit 75%).
   - Villages there are often mapped with few residential streets, so some have no homes to score, and their cells may be missing from the map. That leaves places out, but doesn't change the scores of the rest. The rule isn't changed.
   - Cells to score: Piedmont 880, west 390, east 633.
+- 2026-12-29: **Piedmont and both new French areas are built and scored.** Pavement only, as in the rest of Europe.
+  - **Missing data (check 8) passes:** nothing is missing on any street. Two sources needed care: TINITALY cuts its answers at the edge of its map, and Spain's height server sometimes stops halfway, so incomplete answers are now refused and asked for again.
+  - **Surface (check 3) passes, in Piedmont at the limit.** Of the small country road length called paved, 90% is in Piedmont, 96% in the west and 95% in the east (limit 90%). Rounded to a whole percent, all of the paved length is found in each (limit 60%).
+  - **Climbing (check 5) passes where it can be compared.** Against 5 m heights: +0.6% to +1.0% on three squares in the west, +0.4% to +3.1% on three in the east, and +0.6% on 273 km of roads along Piedmont's French border (limit 5%). One northern strip there, 39 km, is 16.7% too high. The rest of Piedmont, and its Swiss border, weren't compared this way.
+  - **The first pass doesn't lose good places (check 9).** Of the best 15 of 150 random cells, all were within the 450 cells scored in full, in all three.
+  - **Climbing of rides is overstated** here too, on 40 of the best long rides each: 17% in Piedmont, 17% in the west, 11% in the east. The page says so.
+  - **Where people live:** Piedmont ranks 42 cells, best Borgofranco d'Ivrea, Villanova Mondovì, Castellamonte and Cervasca (all 0.92). The west ranks 3, best Pouzac (0.84). The east ranks 9, best Ferrières-sur-Ariège and Aussillon (0.88).
+  - **Everywhere:** Alto (0.98), Ourde (0.91) and Vignevieille (0.96).
+  - **Turin:** 0.57 in the center, lower to the south and west, 0.71 to 0.82 in the hills across the Po, and 0.88 to 0.92 at the foot of the Alps. Lanzo Torinese, Almese and Caprie are 5th to 7th among Piedmont's places with 5,000 people or more.
+  - Haute-Garonne and Liguria now list loops first too. Their scores are unchanged.
