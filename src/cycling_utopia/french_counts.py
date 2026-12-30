@@ -82,6 +82,7 @@ COUNTS = {
     "hautes-pyrenees-gers": (hautes_pyrenees, haute_garonne, pyrenees_atlantiques),
     "pyrenees-atlantiques-landes": (pyrenees_atlantiques, hautes_pyrenees),
     "ariege-aude-tarn": (aude, haute_garonne),
+    "pyrenees-orientales": (aude,),
 }
 
 

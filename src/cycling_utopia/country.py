@@ -153,6 +153,8 @@ WEST_BOX = (383_000, 6_134_000, 600_000, 6_379_000)
 # From there to the Atlantic: Pyrénées-Atlantiques and Landes.
 ATLANTIC_BOX = (267_000, 6_148_000, 515_000, 6_432_000)
 EAST_BOX = (477_000, 6_119_000, 765_000, 6_390_000)
+# From there to the Mediterranean.
+PYRENEES_ORIENTALES_BOX = (550_000, 6_090_000, 760_000, 6_248_000)
 # Liguria and at least 45 km around it, and Tuscany for its traffic counts, on the UTM 32 grid.
 LIGURIA_BOX = (334_000, 4_803_000, 630_000, 4_993_000)
 PIEDMONT_BOX = (268_000, 4_834_000, 562_000, 5_191_000)
@@ -198,6 +200,13 @@ REGIONS = {
         ("midi-pyrenees", "languedoc-roussillon", "cataluna"),
         EAST_BOX,
         ("09", "11", "81"),
+    ),
+    "pyrenees-orientales": Region(
+        FRANCE,
+        2154,
+        ("languedoc-roussillon", "midi-pyrenees", "cataluna"),
+        PYRENEES_ORIENTALES_BOX,
+        ("66",),
     ),
     "piedmont": Region(
         PIEDMONT,
