@@ -116,3 +116,9 @@ def test_small_gaps_are_closed_and_large_ones_are_not():
     heights[:, 30:] = np.nan
     closed = europe.close_small_gaps(heights)
     assert closed[10, 10] == pytest.approx(500) and np.isnan(closed[:, 40:]).all()
+
+
+def test_a_causeway_in_a_lagoon_gets_sea_level_and_a_gap_in_the_hills_stays():
+    heights = np.array([[0.4, np.nan, np.nan, 300.0]])
+    europe.fill_lagoons(heights, np.array([[False, True, True, False]]))
+    assert heights[0, 1] == 0.4 and np.isnan(heights[0, 2])

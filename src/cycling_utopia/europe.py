@@ -29,7 +29,7 @@ from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject, transform_bounds
 from rasterio.windows import from_bounds
-from scipy.ndimage import binary_dilation
+from scipy.ndimage import binary_dilation, distance_transform_edt
 from scipy.spatial import cKDTree
 
 from cycling_utopia.areas import RAW
@@ -70,6 +70,7 @@ GERMANY_EDGE = (6.0, 47.5)  # nothing German is west or south of this near Franc
 SWISS_GRID, SWISS_TILE_M, SWISS_AT_ONCE = 2056, 1_000, 6
 FRENCH_GRID, SPANISH_GRID, ITALIAN_GRID, EUROPEAN_GRID = 2154, 25830, 32632, 3035
 HEIGHT_STEP_M = 10
+LAGOON_M = 5  # a gap whose nearest height is below this is taken for water
 IGN_TILE, SPANISH_TILE = 4_000, 1_000  # cells a side in one request
 NO_HEIGHT = -9_999.0
 SPANISH_TRIES = 4
@@ -188,6 +189,21 @@ def close_small_gaps(heights: np.ndarray) -> np.ndarray:
         np.where(known, heights, NO_HEIGHT), mask=known, max_search_distance=SMALL_GAP_CELLS
     )
     return np.where(filled == NO_HEIGHT, np.nan, filled).astype("float32")
+
+
+def fill_lagoons(heights: np.ndarray, wanted: np.ndarray) -> None:
+    """Give causeways over lagoons the nearest height, if that is close to the sea's.
+
+    TINITALY leaves the water of the Po delta and Venice empty, with the roads that cross it.
+    A gap next to higher ground is left, so that it still stops the build. Changes `heights`.
+    """
+    empty = np.isnan(heights)
+    gaps = np.nonzero(wanted & empty)
+    if not len(gaps[0]) or empty.all():
+        return
+    nearest = distance_transform_edt(empty, return_distances=False, return_indices=True)
+    found = heights[tuple(index[gaps] for index in nearest)]
+    heights[gaps] = np.where(found < LAGOON_M, found, np.nan)
 
 
 def read_text_grid(answer: bytes) -> tuple[np.ndarray, float, float, float]:
@@ -402,6 +418,7 @@ def elevation(box, lines: np.ndarray) -> Path:
     if italian and empty.any():
         heights = np.where(empty, french_heights(bounds, ITALIAN_GRID), heights)
         fill_from_switzerland(heights, transform, empty & np.isnan(heights), ITALIAN_GRID)
+        fill_lagoons(heights, near)
     elif not italian:
         # IGN also has heights abroad, but coarse ones that flatten the hills. Where a neighbor
         # to the east has its own survey, that one is used.
