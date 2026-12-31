@@ -315,6 +315,7 @@ def elevation(box, lines: np.ndarray) -> Path:
         fill_from_switzerland(heights, transform, empty & np.isnan(heights), ITALIAN_GRID)
     elif not italian:
         fill_from_spain(heights, transform, empty)
+        fill_from_switzerland(heights, transform, empty & np.isnan(heights), box.utm)
     heights = close_small_gaps(heights)
     if np.nanmin(heights) < LOWEST_M:
         raise ValueError(f"{box.name} has a height of {np.nanmin(heights):.0f} m")

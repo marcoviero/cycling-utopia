@@ -136,5 +136,8 @@ def published(region: str, streets: pd.DataFrame) -> np.ndarray:
     found = CITIES[region](region, streets)
     found = found[found["on"] >= 0]
     names = streets.drop_duplicates("way").set_index("way")["name"].fillna("")
+    # A counted street without a name goes by its way, so its count stays on that way.
+    counted = names.index.isin(streets["way"].to_numpy()[found["on"]]) & (names == "")
+    names = names.mask(counted, "way " + names.index.astype(str))
     cars, _ = spread(streets, found["on"].to_numpy(), found["cars"].to_numpy(), names)
     return np.where(streets["car_ok"], cars, np.nan)

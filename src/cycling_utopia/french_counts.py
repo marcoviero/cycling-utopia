@@ -83,6 +83,7 @@ COUNTS = {
     "pyrenees-atlantiques-landes": (pyrenees_atlantiques, hautes_pyrenees),
     "ariege-aude-tarn": (aude, haute_garonne),
     "pyrenees-orientales": (aude,),
+    "rhone-ain-isere": (isere,),
 }
 
 
@@ -147,7 +148,9 @@ def spread(streets: pd.DataFrame, on: np.ndarray, cars: np.ndarray, refs: pd.Ser
     for street in use:
         at.setdefault(u[street], []).append(street)
         at.setdefault(v[street], []).append(street)
-    numbers = {street: set(plain(pd.Series(names[street].split(";")))) - {""} for street in use}
+    # Each name is worked out once, however many streets carry it.
+    split = {name: set(plain(pd.Series(name.split(";")))) - {""} for name in set(names[use])}
+    numbers = {street: split[names[street]] for street in use}
     best = np.full(len(streets), np.inf)
     owner = np.full(len(streets), -1)
     for site, start in enumerate(on):
