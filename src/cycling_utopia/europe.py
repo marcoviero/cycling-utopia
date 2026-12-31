@@ -26,7 +26,6 @@ from rasterio.crs import CRS
 from rasterio.features import rasterize
 from rasterio.fill import fillnodata
 from rasterio.io import MemoryFile
-from rasterio.merge import merge
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject, transform_bounds
 from scipy.ndimage import binary_dilation
@@ -329,11 +328,39 @@ def averaged(data: np.ndarray, times: int) -> np.ndarray:
     return data.reshape(rows, times, cols, times).mean(axis=(1, 3))
 
 
+def joined_squares(files: list, bounds, step: int = 10) -> np.ndarray:
+    """Copernicus squares put together. They share one grid, so nothing is resampled.
+
+    rasterio's own merge refuses squares whose files describe that grid in different words.
+    """
+    left, bottom, right, top = bounds
+    data = np.full((round((top - bottom) / step), round((right - left) / step)), 255, "uint8")
+    for path in files:
+        with rasterio.open(path) as raster:
+            box, grid = raster.bounds, raster.transform
+            west, east = max(left, box.left), min(right, box.right)
+            south, north = max(bottom, box.bottom), min(top, box.top)
+            if west >= east or south >= north:
+                continue
+            aligned = (left - box.left) % step == 0 and (top - box.top) % step == 0
+            if (
+                grid.a != step
+                or grid.e != -step
+                or not aligned
+                or "LAEA" not in raster.crs.to_wkt()
+            ):
+                raise ValueError(f"{path} isn't on the European {step} m grid")
+            window = rasterio.windows.from_bounds(west, south, east, north, grid)
+            part = raster.read(1, window=window.round_offsets().round_lengths())
+        row, col = round((top - north) / step), round((west - left) / step)
+        data[row : row + part.shape[0], col : col + part.shape[1]] = part
+    return data
+
+
 def density(folder: str, bounds) -> np.ndarray:
     """A Copernicus density in percent, averaged to 30 m. Codes above 100 mean "unknown"."""
-    files = sorted((RAW / "copernicus" / folder).glob("*.tif"))
-    data, _ = merge(files, bounds=bounds, res=10, nodata=255)
-    data = data[0].astype("float32")
+    data = joined_squares(sorted((RAW / "copernicus" / folder).glob("*.tif")), bounds)
+    data = data.astype("float32")
     data[data > 100] = np.nan
     return averaged(data, LAND_STEP_M // 10)
 
