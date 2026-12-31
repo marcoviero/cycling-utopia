@@ -53,7 +53,8 @@
 <script>
   // state.html?state=oregon. Only known names, since this becomes a file name.
   const STATES = { california: "California", georgia: "Georgia", oregon: "Oregon", pennsylvania: "Pennsylvania", washington: "Washington",
-    piedmont: "Piedmont", liguria: "Liguria", "pyrenees-west": "Western Pyrenees", "pyrenees-center": "Central Pyrenees", "pyrenees-east": "Eastern Pyrenees", gironde: "Gironde" };
+    piedmont: "Piedmont", liguria: "Liguria", "pyrenees-west": "Western Pyrenees", "pyrenees-center": "Central Pyrenees", "pyrenees-east": "Eastern Pyrenees", gironde: "Gironde",
+    "rhone-ain-isere": "Rhône, Ain and Isère" };
   const asked = new URLSearchParams(location.search).get("state");
   const STATE = Object.hasOwn(STATES, asked) ? asked : "california";
   document.write(`<script src="state-data-${STATE}.js"><\/script>`);
@@ -92,11 +93,20 @@
   }
   if (STATE === "gironde") {
     document.getElementById("border").textContent = "Gironde is the department around Bordeaux. Rides may cross into neighboring departments, but homes are only in Gironde. "
-      + "Its scores can be compared with the Pyrenees maps, but not with American ones yet: the maps used here miss more hedges and garden trees, and American weather leaves out wind. "
+      + "Its scores can be compared with the other French maps, but not with American ones yet: the maps used here miss more hedges and garden trees, and American weather leaves out wind. "
       + "Traffic estimates passed a check against counts in and around Bordeaux, but on small streets they were about 40% too low. No counts were found for the rest of Gironde. "
       + "The climbing shown for rides is roughly 27% too high. On the coast it is many small dunes, not hills." + WIND;
     document.getElementById("sources").textContent = FRENCH
       + "traffic counts from Bordeaux Métropole (Licence Ouverte), geo.api.gouv.fr and GHSL (European Commission, JRC). All were adapted.";
+  }
+  if (STATE === "rhone-ain-isere") {
+    document.getElementById("border").textContent = "These are the three departments around Lyon and Grenoble. Rides may cross into neighboring departments and Switzerland, but homes are only in Rhône, Ain and Isère. "
+      + "The scores can be compared with the other French maps, but not with American ones yet: the maps used here miss more hedges and garden trees, and American weather leaves out wind. "
+      + "Traffic estimates passed a check against counts in Isère, but on small roads they were about 25% too low there. No usable counts were found for Ain, Rhône or the city of Lyon. "
+      + "Traffic is one yearly average, and some mountain roads close in winter. The climbing shown for rides is roughly 10% too high." + WIND;
+    document.getElementById("sources").textContent = "Also IGN (RGE ALTI), swisstopo (swissALTI3D), "
+      + "Copernicus Land Monitoring Service (CORINE Land Cover, tree cover and imperviousness), E-OBS from the Copernicus Climate Data Store and ECA&D (CC BY 4.0), "
+      + "traffic counts from the Isère department (Licence Ouverte), geo.api.gouv.fr and GHSL (European Commission, JRC). All were adapted.";
   }
   if (STATE === "piedmont") {
     document.getElementById("border").textContent = "Rides may cross into France, Switzerland and neighboring Italian regions, but homes are only in Piedmont. "
