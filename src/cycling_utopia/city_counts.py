@@ -1,11 +1,19 @@
-"""Traffic counts that cities publish without road numbers.
+"""Traffic counts that cities publish without road numbers, and the ones used beside them.
 
-Bordeaux's sensors each count one direction of a street known by its name. Rennes gives only
-points, so each goes to the nearest street.
+Bordeaux's and Bologna's sensors each count one direction of a street known by its name. Rennes
+gives only points, so each goes to the nearest street. Around Bologna, the region's own stations
+are added. They know their road's number.
+
+In data/raw/counts (CC BY 4.0 for the city):
+  bologna/          spire-2025.parquet, cars in each hour at each sensor, and
+                    accuratezza-2025.parquet, how much of each hour the sensor worked
+  emilia-romagna/   mts-2025.zip, monthly counts, with anagrafica.csv and coordinate.csv, the
+                    roads and places of the stations
 """
 
 import re
 import unicodedata
+import zipfile
 
 import geopandas as gpd
 import numpy as np
@@ -14,11 +22,16 @@ import shapely
 
 from cycling_utopia.areas import RAW
 from cycling_utopia.country import REGIONS
-from cycling_utopia.french_counts import spread
+from cycling_utopia.french_counts import match, route_numbers, spread
 
 BORDEAUX, RENNES = RAW / "france" / "bordeaux", RAW / "france" / "rennes"
 YEARS = (2023, 2024, 2025)
 NEAR_M = 40
+BOLOGNA, EMILIA_ROMAGNA = RAW / "counts/bologna", RAW / "counts/emilia-romagna"
+ITALIAN_YEAR = 2025
+FULL_YEAR = 300  # days that count, for a station or sensor in Italy to be used
+WORKING = 95  # percent of a day that a sensor in Bologna worked, for the day to count
+LANES_M, SAME_WAY = 10, 10  # sensors this close, and this many degrees apart, are lanes
 SINCE, FEWEST_WEEKS = 2012, 0.7  # for Rennes, as are the next two
 ON_STREET_M, OTHER_STREET_M = 15, 10
 ALL_DAYS = (
@@ -31,6 +44,8 @@ COMMON = {
     "impasse", "barriere", "barr", "de", "du", "des", "la", "le", "les", "l", "d", "et", "en",
     "a", "apres", "avant", "vers", "sens", "entre", "bordeaux", "rocade", "giratoire",
     "general", "gal", "marechal", "mal", "docteur", "dr", "president", "pdt",
+    "via", "viale", "piazza", "piazzale", "strada", "ponte", "porta", "largo", "vicolo", "corso",
+    "della", "delle", "dello", "dei", "degli", "del", "san", "santa", "don",
 }  # fmt: skip
 
 
@@ -128,7 +143,108 @@ def rennes(region: str, streets: pd.DataFrame) -> pd.DataFrame:
     return found.assign(on=on)
 
 
-CITIES = {"gironde": bordeaux, "ille-et-vilaine": rennes}
+def bologna_sensors() -> pd.DataFrame:
+    """Cars on an average day at each sensor, over the days it worked. Lanes are added up."""
+    table = pd.read_parquet(BOLOGNA / f"spire-{ITALIAN_YEAR}.parquet")
+    worked = pd.read_parquet(BOLOGNA / f"accuratezza-{ITALIAN_YEAR}.parquet")
+    hour = re.compile(r"\d\d_\d\d_\d\d")
+    parts = worked[[c for c in worked if hour.match(c)]]
+    worked = pd.DataFrame({
+        "data": worked["data_2"].astype(str), "codice_spira": worked["codice_spira_2"],
+        "worked": parts.apply(lambda c: pd.to_numeric(c.str.rstrip("%"))).mean(axis=1),
+    }).drop_duplicates(["data", "codice_spira"])  # fmt: skip
+    table = table.assign(
+        data=table["data"].astype(str), day=table[[c for c in table if hour.match(c)]].sum(axis=1)
+    ).merge(worked, on=["data", "codice_spira"])
+    table = table[table["worked"] >= WORKING]
+    each = table.groupby("id_uni").agg(
+        days=("data", "nunique"), one_way_cars=("day", "mean"), street=("nome_via", "first"),
+        start=("nodo_da", "first"), end=("nodo_a", "first"), angle=("angolo", "first"),
+        lon=("longitudine", "first"), lat=("latitudine", "first"),
+    ).reset_index()  # fmt: skip
+    each = each[(each["days"] >= FULL_YEAR) & (each["one_way_cars"] > 0)].reset_index(drop=True)
+    at = gpd.points_from_xy(each["lon"], each["lat"], crs=4326)
+    each = gpd.GeoDataFrame(each, geometry=at).to_crs(REGIONS["bologna-modena"].projection)
+    # Lanes of one road are counted apart: the same way along the same stretch, side by side.
+    lane = np.arange(len(each))
+    for rows in each.groupby(["start", "end"]).groups.values():
+        for n, b in enumerate(rows):
+            for a in rows[:n]:
+                turn = abs((each["angle"][a] - each["angle"][b] + 180) % 360 - 180)
+                if turn <= SAME_WAY and each.geometry[a].distance(each.geometry[b]) <= LANES_M:
+                    lane[b] = lane[a]
+                    break
+    cars = each.groupby(lane)["one_way_cars"].sum()
+    return each.groupby(lane).head(1).assign(one_way_cars=cars).reset_index(drop=True)
+
+
+def on_named_streets(found: gpd.GeoDataFrame, streets: pd.DataFrame) -> np.ndarray:
+    """The nearest street within reach whose name says nothing else than the sensor's, or -1."""
+    roads = np.flatnonzero(
+        streets["is_road"] & streets["car_ok"] & (streets["name"].fillna("") != "")
+    )
+    lines, points = streets["geometry"].to_numpy()[roads], found.geometry.to_numpy()
+    i, j = shapely.STRtree(lines).query(points, predicate="dwithin", distance=NEAR_M)
+    pairs = pd.DataFrame({"sensor": i, "road": j, "gap": shapely.distance(points[i], lines[j])})
+    label = [words(name) for name in found["street"]]
+    own = {name: words(name) for name in set(streets["name"].to_numpy()[roads[j]])}
+    own = [own[name] for name in streets["name"].to_numpy()[roads[pairs["road"]]]]
+    same = [
+        bool(label[a] & b) and (label[a] <= b or b <= label[a])
+        for a, b in zip(pairs["sensor"], own, strict=True)
+    ]
+    best = pairs[same].sort_values("gap").drop_duplicates("sensor")
+    on = np.full(len(found), -1)
+    on[best["sensor"]] = roads[best["road"]]
+    return on
+
+
+def emilia_romagna() -> gpd.GeoDataFrame:
+    """The region's stations on numbered roads: cars a day both ways, over the days counted."""
+    with zipfile.ZipFile(EMILIA_ROMAGNA / f"mts-{ITALIAN_YEAR}.zip") as files:
+        months = pd.read_csv(
+            files.open("RilevazioniPerPostazione.csv"),
+            sep=";",
+            thousands=".",
+            decimal=",",
+            encoding="latin1",
+        )
+    days = pd.to_numeric(months["Giorni Validi"])
+    months = months.assign(days=days, passed=pd.to_numeric(months["TGM - Totale"]) * days)
+    found = months.groupby("Postazione")[["days", "passed"]].sum()
+    found = found[found["days"] >= FULL_YEAR]
+    roads = pd.read_csv(EMILIA_ROMAGNA / "anagrafica.csv").drop_duplicates("POSTAZIONE")
+    roads = roads.set_index("POSTAZIONE")
+    kind = roads["PROPRIETA' STRADA"].map({"Strada statale": "SS", "Strada provinciale": "SP"})
+    places = pd.read_csv(EMILIA_ROMAGNA / "coordinate.csv").set_index("NAME")
+    # Some lists end the number of a former state road with an R, and others don't.
+    number = roads["NUMERO STRADA"].astype(str).str.replace(r" ?R$", "", regex=True)
+    found = found.assign(route=kind + number).join(places)
+    found = found.dropna(subset=["route", "LONG_WGS84"])
+    at = gpd.points_from_xy(found["LONG_WGS84"], found["LAT_WGS84"], crs=4326)
+    return gpd.GeoDataFrame(
+        found.assign(cars=found["passed"] / found["days"]), geometry=at
+    ).reset_index(names="ident")
+
+
+def bologna(region: str, streets: pd.DataFrame) -> pd.DataFrame:
+    """The region's stations and the city's sensors, each with its street, or -1.
+
+    A sensor's cars are doubled, as in Bordeaux.
+    """
+    stations = emilia_romagna().to_crs(REGIONS[region].projection)
+    refs = route_numbers(region).str.replace(r"(?<=\d) ?R(?=;|$)", "", regex=True)
+    stations = stations.assign(on=match(stations, streets, refs), source="region's stations")
+    sensors = bologna_sensors()
+    sensors = sensors.assign(
+        on=on_named_streets(sensors, streets), cars=2 * sensors["one_way_cars"],
+        ident=sensors["id_uni"], source="city's sensors",
+    )  # fmt: skip
+    both = pd.concat([stations, sensors], ignore_index=True)
+    return both[["ident", "source", "cars", "on", "geometry"]].assign(year=ITALIAN_YEAR)
+
+
+CITIES = {"gironde": bordeaux, "ille-et-vilaine": rennes, "bologna-modena": bologna}
 
 
 def published(region: str, streets: pd.DataFrame) -> np.ndarray:
@@ -136,6 +252,9 @@ def published(region: str, streets: pd.DataFrame) -> np.ndarray:
     found = CITIES[region](region, streets)
     found = found[found["on"] >= 0]
     names = streets.drop_duplicates("way").set_index("way")["name"].fillna("")
+    if region == "bologna-modena":  # its stations are on numbered roads, often without a name
+        numbers = names.index.map(route_numbers(region)).fillna("")
+        names = (names + ";" + numbers).str.strip(";")
     # A counted street without a name goes by its way, so its count stays on that way.
     counted = names.index.isin(streets["way"].to_numpy()[found["on"]]) & (names == "")
     names = names.mask(counted, "way " + names.index.astype(str))

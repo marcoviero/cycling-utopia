@@ -120,6 +120,9 @@ def in_region(state: str, nodes: pd.DataFrame) -> np.ndarray:
     if region.departments:
         codes = list(region.departments)
         shapes = gpd.read_file(RAW / "france/departments.geojson").set_index("code")
+    elif region.provinces:
+        codes = list(region.provinces)
+        shapes = gpd.read_file(next((RAW / "italy").glob("Com*_WGS84.shp"))).set_index("COD_PROV")
     elif region.istat:
         codes = [region.istat]
         shapes = gpd.read_file(next((RAW / "italy").glob("Reg*_WGS84.shp"))).set_index("COD_REG")

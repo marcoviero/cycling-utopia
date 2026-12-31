@@ -130,6 +130,20 @@ PIEDMONT = replace(
     other_limit=31,
 )
 
+# The same, with middle mapped limits in the provinces of Bologna and Modena.
+BOLOGNA = replace(
+    ITALY,
+    typical_limit={
+        "motorway": (81, 56),
+        "trunk": (43, 43),
+        "primary": (43, 31),
+        "secondary": (31, 31),
+        "tertiary": (31, 31),
+        "unclassified": (31, 31),
+    },
+    other_limit=19,
+)
+
 
 @dataclass(frozen=True)
 class Region:
@@ -141,6 +155,7 @@ class Region:
     box: tuple[float, float, float, float] | None = None
     departments: tuple[str, ...] = ()  # in France: homes are only looked for here
     istat: int | None = None  # the same in Italy, the number of the region
+    provinces: tuple[int, ...] = ()  # or the numbers of some of its provinces
     # Scored areas shown together on one map. They share a grid, so nothing is scored again.
     joins: tuple[str, ...] = ()
 
@@ -177,6 +192,8 @@ PYRENEES_ORIENTALES_BOX = (550_000, 6_090_000, 760_000, 6_248_000)
 # Liguria and at least 45 km around it, and Tuscany for its traffic counts, on the UTM 32 grid.
 LIGURIA_BOX = (334_000, 4_803_000, 630_000, 4_993_000)
 PIEDMONT_BOX = (268_000, 4_834_000, 562_000, 5_191_000)
+# The provinces of Bologna and Modena.
+BOLOGNA_BOX = (572_000, 4_835_000, 772_000, 5_026_000)
 TUSCANY_BOX = (540_000, 4_660_000, 790_000, 4_950_000)
 
 REGIONS = {
@@ -283,6 +300,14 @@ REGIONS = {
         ("nord-ovest", "nord-est", "centro", "provence-alpes-cote-d-azur"),
         LIGURIA_BOX,
         istat=7,
+    ),
+    "bologna-modena": Region(
+        BOLOGNA,
+        32632,
+        ("nord-est", "nord-ovest", "centro"),
+        BOLOGNA_BOX,
+        istat=8,
+        provinces=(37, 36),
     ),
     "tuscany": Region(ITALY, 32632, ("centro", "nord-est", "nord-ovest"), TUSCANY_BOX, istat=9),
 }

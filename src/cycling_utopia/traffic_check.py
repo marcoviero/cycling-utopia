@@ -45,7 +45,8 @@ def compare(region: str) -> pd.DataFrame:
     s = network.streets
     if region in CITIES:
         counts = CITIES[region](region, s)
-        counts = counts.assign(place=counts["ident"], source=region)
+        source = counts.get("source", region)
+        counts = counts.assign(place=counts["ident"], source=source)
         row = counts["on"].to_numpy()
     else:
         counts = sites(region)

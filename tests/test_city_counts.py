@@ -1,6 +1,8 @@
+import geopandas as gpd
 import pandas as pd
+import shapely
 
-from cycling_utopia.city_counts import own_street, two_way, words
+from cycling_utopia.city_counts import on_named_streets, own_street, two_way, words
 
 
 def test_a_sensor_goes_by_its_own_street_and_not_the_crossing():
@@ -20,3 +22,15 @@ def test_a_single_direction_is_doubled_and_two_are_added():
         columns=["code_rm", "sens", "tmja_tv"],
     )  # fmt: skip
     assert two_way(table).to_dict() == {"a": 900, "b": 500, "c": 1_400}
+
+
+def test_a_sensor_goes_to_the_street_with_its_name():
+    streets = pd.DataFrame({
+        "is_road": True, "car_ok": True, "name": ["Via Toscana", "Via Emilia Levante", ""],
+        "geometry": [shapely.LineString([(0, y), (100, y)]) for y in (0, 5, 8)],
+    })  # fmt: skip
+    sensors = gpd.GeoDataFrame(
+        {"street": ["VIA EMILIA LEVANTE", "VIA TOSCANA", "VIA PO"]},
+        geometry=[shapely.Point(50, 1), shapely.Point(50, 4), shapely.Point(50, 0)],
+    )
+    assert on_named_streets(sensors, streets).tolist() == [1, 0, -1]
