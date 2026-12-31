@@ -1,11 +1,13 @@
 """Published traffic counts in France: where they are, which road each is on, and how far it holds."""
 
 import heapq
+import zipfile
 
 import geopandas as gpd
 import numpy as np
 import osmium
 import pandas as pd
+import pyogrio
 import shapely
 
 from cycling_utopia.areas import RAW
@@ -13,6 +15,7 @@ from cycling_utopia.country import REGIONS
 from cycling_utopia.traffic import base_class
 
 NEAR_M, SINCE = 30, 2012
+MOST_CARS = 250_000  # no road in Alsace carries more in a day
 HOLDS_M = 3_000  # how far along its road a count is used, if no junction comes first
 BIG = ("motorway", "trunk", "primary", "secondary", "tertiary")
 
@@ -75,6 +78,26 @@ def aude() -> pd.DataFrame:
     )  # fmt: skip
 
 
+def alsace() -> pd.DataFrame:
+    """The Grand Est region's yearly files, without 2020. One count of 761,594 cars is a mistake."""
+    years = []
+    # Some of the files say they are UTF-8 and aren't. Only names of places are affected.
+    pyogrio.set_gdal_config_options({"SHAPE_ENCODING": "ISO-8859-1"})
+    for year in (2017, 2018, 2019, 2021, 2022, 2023, 2024, 2025):
+        path = RAW / f"france/grand-est/{year}.zip"
+        name = next(n for n in zipfile.ZipFile(path).namelist() if n.endswith(".shp"))
+        table = gpd.read_file(f"zip://{path}!{name}")
+        cars = pd.to_numeric(table[f"TMJA{year % 100}"], errors="coerce")
+        code = table["INSEE_COM"].astype(str).str.zfill(5).str[:2]
+        table = table.assign(
+            cars=cars, year=float(year), route=table["ROUTE"],
+            place=code + "_" + table["ROUTE"].fillna("") + "_" + table["PR_CPT"].fillna("").astype(str),
+        )  # fmt: skip
+        years.append(table[code.isin(["67", "68"]) & (cars < MOST_CARS)])
+    pyogrio.set_gdal_config_options({"SHAPE_ENCODING": None})
+    return pd.concat(years)
+
+
 COUNTS = {
     "haute-garonne": (haute_garonne,),
     "isere": (isere,),
@@ -84,6 +107,7 @@ COUNTS = {
     "ariege-aude-tarn": (aude, haute_garonne),
     "pyrenees-orientales": (aude,),
     "rhone-ain-isere": (isere,),
+    "alsace": (alsace,),
 }
 
 

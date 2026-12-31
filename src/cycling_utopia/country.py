@@ -167,6 +167,8 @@ ATLANTIC_BOX = (267_000, 6_148_000, 515_000, 6_432_000)
 GIRONDE_BOX = (316_000, 6_304_000, 533_000, 6_551_000)
 # Ille-et-Vilaine, for Rennes.
 RENNES_BOX = (260_000, 6_693_000, 446_000, 6_902_000)
+# Bas-Rhin and Haut-Rhin, for Strasbourg.
+ALSACE_BOX = (942_000, 6_665_000, 1_128_000, 6_941_000)
 # Rhône, Ain and Isère, for Lyon.
 LYON_BOX = (751_000, 6_358_000, 1_011_000, 6_650_000)
 EAST_BOX = (477_000, 6_119_000, 765_000, 6_390_000)
@@ -224,6 +226,20 @@ REGIONS = {
         ("bretagne", "pays-de-la-loire", "basse-normandie"),
         RENNES_BOX,
         ("35",),
+    ),
+    "alsace": Region(
+        FRANCE,
+        2154,
+        (
+            "alsace",
+            "lorraine",
+            "franche-comte",
+            "baden-wuerttemberg",
+            "rheinland-pfalz",
+            "switzerland",
+        ),
+        ALSACE_BOX,
+        ("67", "68"),
     ),
     "rhone-ain-isere": Region(
         FRANCE,

@@ -28,6 +28,7 @@ from rasterio.fill import fillnodata
 from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject, transform_bounds
+from rasterio.windows import from_bounds
 from scipy.ndimage import binary_dilation
 from scipy.spatial import cKDTree
 
@@ -55,6 +56,17 @@ SWITZERLAND = (
 )
 SWISS_TILE = "https://data.geo.admin.ch/ch.swisstopo.swissalti3d/{0}/{0}_2_2056_5728.tif"
 SWISS_NAME = re.compile(r"swissalti3d_(\d{4})_(\d{4})-(\d{4})")
+# Bare ground at 1 m, thinned to 5 m by the server. Land outside the state comes as zeros.
+BADEN_WUERTTEMBERG = (
+    "https://owsproxy.lgl-bw.de/owsproxy/wcs/WCS_INSP_BW_Hoehe_Coverage_DGM1?SERVICE=WCS"
+    "&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=EL.ElevationGridCoverage&FORMAT=image/tiff"
+    "&SUBSET=E({},{})&SUBSET=N({},{})&SCALEFACTOR=0.2"
+)
+BADEN_EDGE = (388_000, 5_264_000, 611_000, 5_520_000)  # west, south, east, north
+RHINELAND = "https://geobasis-rlp.de/data/dgm1/current/tif/{}"
+RHINELAND_NAME = re.compile(r"dgm1_32_(\d{3})_(\d{4})_1_rp_(\d{4})\.tif")
+GERMAN_GRID, GERMAN_SQUARE_M, GERMAN_AT_ONCE = 25832, 4_000, 6
+GERMANY_EDGE = (7.3, 47.5)  # nothing German is west or south of this near France, in degrees
 SWISS_GRID, SWISS_TILE_M, SWISS_AT_ONCE = 2056, 1_000, 6
 FRENCH_GRID, SPANISH_GRID, ITALIAN_GRID, EUROPEAN_GRID = 2154, 25830, 32632, 3035
 HEIGHT_STEP_M = 10
@@ -297,6 +309,84 @@ def fill_from_switzerland(heights: np.ndarray, transform, wanted: np.ndarray, cr
     heights[use] = piece[use]
 
 
+def baden_heights(west: int, south: int) -> tuple[np.ndarray, Affine] | None:
+    """One square from Baden-Württemberg's model at 5 m, or nothing where it has none."""
+    box = west, west + GERMAN_SQUARE_M, south, south + GERMAN_SQUARE_M
+    w, s, e, n = BADEN_EDGE
+    if box[0] < w or box[1] > e or box[2] < s or box[3] > n:
+        return None
+    with MemoryFile(fetch(BADEN_WUERTTEMBERG.format(*box))) as memory, memory.open() as raster:
+        data, place = raster.read(1).astype("float32"), raster.transform
+    outside = binary_dilation(data <= 0, np.ones((3, 3)))
+    data[outside] = np.nan
+    return None if outside.all() else (data, place)
+
+
+def rhineland_tiles() -> dict[tuple[int, int], str]:
+    """The newest file for each square km of Rhineland-Palatinate."""
+    found = {}
+    text = (RAW / "germany/rheinland-pfalz-dgm1.meta4").read_text()
+    for name in set(re.findall(r"dgm1_32_\d{3}_\d{4}_1_rp_\d{4}\.tif", text)):
+        east, north, year = map(int, RHINELAND_NAME.fullmatch(name).groups())
+        found[east, north] = max(found.get((east, north), (0, "")), (year, name))
+    return {place: name for place, (_, name) in found.items()}
+
+
+def rhineland_heights(name: str) -> tuple[np.ndarray, Affine]:
+    """One square km from the 1 m model, averaged to 5 m."""
+    with MemoryFile(fetch(RHINELAND.format(name))) as memory, memory.open() as raster:
+        data, place = raster.read(1).astype("float32"), raster.transform
+        data[(data == raster.nodata) | (data < LOWEST_M)] = np.nan
+    if data.shape != (1000, 1000):
+        raise OSError(f"{name} has shape {data.shape}")
+    return averaged(data, 5), place * Affine.scale(5)
+
+
+def fill_from_germany(heights: np.ndarray, transform, wanted: np.ndarray, crs: int) -> None:
+    """Fill the wanted empty cells from the two German states along the Rhine."""
+    row, col = np.nonzero(wanted)
+    x, y = transform * (col + 0.5, row + 0.5)
+    lon, lat = Transformer.from_crs(crs, 4326, always_xy=True).transform(x, y)
+    near = (np.asarray(lon) > GERMANY_EDGE[0]) & (np.asarray(lat) > GERMANY_EDGE[1])
+    if not near.any():
+        return
+    gx, gy = Transformer.from_crs(crs, GERMAN_GRID, always_xy=True).transform(x[near], y[near])
+    places = np.column_stack([gx, gy])
+
+    def put(pieces) -> None:
+        for data, place in pieces:
+            west, north = place.c, place.f
+            south, east = north + place.e * data.shape[0], west + place.a * data.shape[1]
+            bounds = transform_bounds(GERMAN_GRID, crs, west, south, east, north)
+            spot = from_bounds(*bounds, transform)
+            top, left = max(int(spot.row_off), 0), max(int(spot.col_off), 0)
+            bottom = min(int(spot.row_off + spot.height) + 2, heights.shape[0])
+            right = min(int(spot.col_off + spot.width) + 2, heights.shape[1])
+            if top >= bottom or left >= right:
+                continue
+            part = slice(top, bottom), slice(left, right)
+            piece = np.full(heights[part].shape, np.nan, "float32")
+            reproject(
+                data, piece, src_transform=place, src_crs=CRS.from_epsg(GERMAN_GRID),
+                dst_transform=transform * Affine.translation(left, top),
+                dst_crs=CRS.from_epsg(crs), src_nodata=np.nan, dst_nodata=np.nan,
+                resampling=Resampling.average,
+            )  # fmt: skip
+            target = heights[part]  # a view, so this changes `heights`
+            use = wanted[part] & np.isnan(target) & np.isfinite(piece)
+            target[use] = piece[use]
+
+    with ThreadPoolExecutor(GERMAN_AT_ONCE) as pool:
+        squares = np.unique(np.floor(places / GERMAN_SQUARE_M).astype(int), axis=0)
+        corners = [(int(i) * GERMAN_SQUARE_M, int(j) * GERMAN_SQUARE_M) for i, j in squares]
+        put(got for got in pool.map(lambda c: baden_heights(*c), corners) if got is not None)
+        missing = np.isnan(heights[row[near], col[near]])
+        there = rhineland_tiles()
+        tiles = np.unique(np.floor(places[missing] / 1_000).astype(int), axis=0)
+        names = [there[int(e), int(n)] for e, n in tiles if (int(e), int(n)) in there]
+        put(pool.map(rhineland_heights, names))
+
+
 def elevation(box, lines: np.ndarray) -> Path:
     """Heights for a block. The neighboring country is asked only for land near these streets."""
     path = RAW / box.name / "elevation.tif"
@@ -306,16 +396,20 @@ def elevation(box, lines: np.ndarray) -> Path:
     italian = box.utm == ITALIAN_GRID
     heights = italian_heights(bounds) if italian else french_heights(bounds)
     transform = from_origin(bounds[0], bounds[3], HEIGHT_STEP_M, HEIGHT_STEP_M)
-    empty = np.isnan(heights)
-    if empty.any():
-        near = shapely.buffer(lines, NEAR_ROADS_M, quad_segs=2)
-        empty &= rasterize(near, heights.shape, transform=transform).astype(bool)
+    near = shapely.buffer(lines, NEAR_ROADS_M, quad_segs=2)
+    near = rasterize(near, heights.shape, transform=transform).astype(bool)
+    empty = near & np.isnan(heights)
     if italian and empty.any():
         heights = np.where(empty, french_heights(bounds, ITALIAN_GRID), heights)
         fill_from_switzerland(heights, transform, empty & np.isnan(heights), ITALIAN_GRID)
     elif not italian:
-        fill_from_spain(heights, transform, empty)
-        fill_from_switzerland(heights, transform, empty & np.isnan(heights), box.utm)
+        # IGN also has heights abroad, but coarse ones that flatten the hills. Where a neighbor
+        # to the east has its own survey, that one is used.
+        own = np.full(heights.shape, np.nan, "float32")
+        fill_from_germany(own, transform, near, box.utm)
+        fill_from_switzerland(own, transform, near & np.isnan(own), box.utm)
+        heights = np.where(np.isfinite(own), own, heights)
+        fill_from_spain(heights, transform, near & np.isnan(heights))
     heights = close_small_gaps(heights)
     if np.nanmin(heights) < LOWEST_M:
         raise ValueError(f"{box.name} has a height of {np.nanmin(heights):.0f} m")
