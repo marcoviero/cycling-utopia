@@ -54,7 +54,7 @@
   // state.html?state=oregon. Only known names, since this becomes a file name.
   const STATES = { california: "California", georgia: "Georgia", oregon: "Oregon", pennsylvania: "Pennsylvania", washington: "Washington",
     piedmont: "Piedmont", liguria: "Liguria", "pyrenees-west": "Western Pyrenees", "pyrenees-center": "Central Pyrenees", "pyrenees-east": "Eastern Pyrenees", gironde: "Gironde",
-    "rhone-ain-isere": "Rhône, Ain and Isère" };
+    "rhone-ain-isere": "Rhône, Ain and Isère", alsace: "Alsace" };
   const asked = new URLSearchParams(location.search).get("state");
   const STATE = Object.hasOwn(STATES, asked) ? asked : "california";
   document.write(`<script src="state-data-${STATE}.js"><\/script>`);
@@ -107,6 +107,15 @@
     document.getElementById("sources").textContent = "Also IGN (RGE ALTI), swisstopo (swissALTI3D), "
       + "Copernicus Land Monitoring Service (CORINE Land Cover, tree cover and imperviousness), E-OBS from the Copernicus Climate Data Store and ECA&D (CC BY 4.0), "
       + "traffic counts from the Isère department (Licence Ouverte), geo.api.gouv.fr and GHSL (European Commission, JRC). All were adapted.";
+  }
+  if (STATE === "alsace") {
+    document.getElementById("border").textContent = "Alsace is the two departments around Strasbourg, Colmar and Mulhouse. Rides may cross into Germany, Switzerland and neighboring departments, but not into Saarland, and homes are only in Alsace. "
+      + "The scores can be compared with the other French maps, but not with American ones yet: the maps used here miss more hedges and garden trees, and American weather leaves out wind. "
+      + "Traffic estimates passed a check against counts in Alsace, on small roads too. They weren't checked in Germany or Switzerland. "
+      + "The climbing shown for rides is roughly 8% too high." + WIND;
+    document.getElementById("sources").textContent = "Also IGN (RGE ALTI), LGL Baden-Württemberg (www.lgl-bw.de) and GeoBasis-DE / LVermGeoRP (dl-de/by-2-0), swisstopo (swissALTI3D), "
+      + "Copernicus Land Monitoring Service (CORINE Land Cover, tree cover and imperviousness), E-OBS from the Copernicus Climate Data Store and ECA&D (CC BY 4.0), "
+      + "traffic counts from the Grand Est region (Licence Ouverte), geo.api.gouv.fr and GHSL (European Commission, JRC). All were adapted.";
   }
   if (STATE === "piedmont") {
     document.getElementById("border").textContent = "Rides may cross into France, Switzerland and neighboring Italian regions, but homes are only in Piedmont. "
