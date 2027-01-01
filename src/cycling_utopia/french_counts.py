@@ -16,6 +16,7 @@ from cycling_utopia.traffic import base_class
 
 NEAR_M, SINCE = 30, 2012
 MOST_CARS = 250_000  # no road in Alsace carries more in a day
+PANDEMIC = (2020, 2021)
 HOLDS_M = 3_000  # how far along its road a count is used, if no junction comes first
 BIG = ("motorway", "trunk", "primary", "secondary", "tertiary")
 
@@ -98,6 +99,17 @@ def alsace() -> pd.DataFrame:
     return pd.concat(years)
 
 
+def catalonia() -> pd.DataFrame:
+    """The government's stations. `any` is the plan's year, and `any_1` when cars were counted."""
+    table = pd.read_csv(RAW / "counts/catalonia/imd.csv")
+    at = gpd.points_from_xy(table["longitud"], table["latitud"], crs=4326)
+    table = gpd.GeoDataFrame(table, geometry=at).assign(
+        cars=table["imd"].astype(float), year=table["any_1"].astype(str).str[:4].astype(float),
+        route=table["carretera"], place=table["codi"].astype(str),
+    )  # fmt: skip
+    return table[~table["year"].isin(PANDEMIC)]
+
+
 COUNTS = {
     "haute-garonne": (haute_garonne,),
     "isere": (isere,),
@@ -108,6 +120,7 @@ COUNTS = {
     "pyrenees-orientales": (aude,),
     "rhone-ain-isere": (isere,),
     "alsace": (alsace,),
+    "girona": (catalonia,),
 }
 
 

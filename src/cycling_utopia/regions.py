@@ -44,9 +44,12 @@ def nearest_town(state: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
     """The town each point is nearest to, preferring real towns to census-designated ones."""
     region = REGIONS[state]
     if region.country.european:
-        folder, codes = (
-            ("france", region.departments) if region.departments else ("italy", (region.istat,))
-        )
+        if region.departments:
+            folder, codes = "france", region.departments
+        elif region.spanish_provinces:
+            folder, codes = "spain", region.spanish_provinces
+        else:
+            folder, codes = "italy", (region.istat,)
         lists = [pd.read_json(RAW / f"{folder}/communes-{code}.json") for code in codes]
         towns = pd.concat(lists, ignore_index=True)
         at = np.array([place["coordinates"] for place in towns["centre"]])

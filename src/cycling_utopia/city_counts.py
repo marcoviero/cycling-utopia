@@ -22,13 +22,17 @@ import shapely
 
 from cycling_utopia.areas import RAW
 from cycling_utopia.country import REGIONS
-from cycling_utopia.french_counts import match, route_numbers, spread
+from cycling_utopia.french_counts import PANDEMIC, match, route_numbers, spread
 
 BORDEAUX, RENNES = RAW / "france" / "bordeaux", RAW / "france" / "rennes"
 YEARS = (2023, 2024, 2025)
 NEAR_M = 40
 BOLOGNA, EMILIA_ROMAGNA = RAW / "counts/bologna", RAW / "counts/emilia-romagna"
 ITALIAN_YEAR = 2025
+MAINE_ET_LOIRE, LOIRET = RAW / "counts/maine-et-loire", RAW / "counts/loiret"
+ANGERS = RAW / "counts/angers"
+MAINE_ET_LOIRE_YEAR = 2025  # the file is for the year before it was last changed
+LOIRET_YEARS = (2025, 2023, 2022)
 FULL_YEAR = 300  # days that count, for a station or sensor in Italy to be used
 WORKING = 95  # percent of a day that a sensor in Bologna worked, for the day to count
 LANES_M, SAME_WAY = 10, 10  # sensors this close, and this many degrees apart, are lanes
@@ -119,9 +123,13 @@ def rennes(region: str, streets: pd.DataFrame) -> pd.DataFrame:
     found = table.drop_duplicates("code_rm").set_index("code_rm")
     found = found.assign(cars=cars, ident=found.index).reset_index(drop=True)
     found = found[found["cars"] > 0].to_crs(REGIONS[region].projection).reset_index(drop=True)
+    return found.assign(on=clearly_on(shapely.centroid(found.geometry.to_numpy()), streets))
+
+
+def clearly_on(points: np.ndarray, streets: pd.DataFrame) -> np.ndarray:
+    """The nearest street to each point, or -1 if another one is about as near."""
     roads = np.flatnonzero(streets["is_road"] & streets["car_ok"])
     lines = streets["geometry"].to_numpy()[roads]
-    points = shapely.centroid(found.geometry.to_numpy())
     i, j = shapely.STRtree(lines).query(
         points, predicate="dwithin", distance=ON_STREET_M + OTHER_STREET_M
     )
@@ -138,9 +146,9 @@ def rennes(region: str, streets: pd.DataFrame) -> pd.DataFrame:
     clear = ~rival.groupby(pairs["sensor"]).any()
     best = pairs.drop_duplicates("sensor")
     best = best[(best["gap"] <= ON_STREET_M) & best["sensor"].map(clear)]
-    on = np.full(len(found), -1)
+    on = np.full(len(points), -1)
     on[best["sensor"]] = best["road"]
-    return found.assign(on=on)
+    return on
 
 
 def bologna_sensors() -> pd.DataFrame:
@@ -244,7 +252,85 @@ def bologna(region: str, streets: pd.DataFrame) -> pd.DataFrame:
     return both[["ident", "source", "cars", "on", "geometry"]].assign(year=ITALIAN_YEAR)
 
 
-CITIES = {"gironde": bordeaux, "ille-et-vilaine": rennes, "bologna-modena": bologna}
+def middle_of_range(text: str) -> float:
+    """'4 000 à 5 000 véh/j' is 4,500 cars, and 'Inférieur à 500 véh/j' is 250."""
+    numbers = [float(re.sub(r"\D", "", n)) for n in re.findall(r"\d[\d\s]*", str(text))]
+    if len(numbers) == 2:
+        return sum(numbers) / 2
+    if len(numbers) == 1 and re.match(r"\s*inf", str(text), re.IGNORECASE):
+        return numbers[0] / 2
+    return np.nan
+
+
+def maine_et_loire() -> gpd.GeoDataFrame:
+    """Ranges of cars a day on sections of departmental road, each at the section's middle."""
+    table = gpd.read_file(MAINE_ET_LOIRE / "sections.geojson").to_crs(2154)
+    table = table.dropna(subset=["axe"]).reset_index(drop=True)
+    table = table.assign(
+        cars=[middle_of_range(text) for text in table["niveau_trafic"]], ident=table.index,
+        route=table["axe"].str.replace(r"^\d+ ", "", regex=True), year=MAINE_ET_LOIRE_YEAR,
+        geometry=shapely.line_interpolate_point(longest(table.geometry), 0.5, normalized=True),
+    )  # fmt: skip
+    return table[table["cars"] > 0].reset_index(drop=True)
+
+
+def longest(shapes) -> np.ndarray:
+    """The longest line of each shape."""
+    return np.array([max(getattr(s, "geoms", [s]), key=lambda line: line.length) for s in shapes])
+
+
+def loiret() -> gpd.GeoDataFrame:
+    """The latest count at each place that the department really counted."""
+    tables = []
+    for year in LOIRET_YEARS:
+        table = gpd.read_file(f"zip://{LOIRET}/points-{year}.zip!TRAFIC_POINT_{year}.shp")
+        tables.append(table.rename(columns=str.lower).to_crs(2154))
+    table = pd.concat(tables, ignore_index=True)
+    table = table.assign(
+        cars=table["mja_tv"].astype(float), year=table["cptge_year"].astype(int),
+        route=table["route"].str.replace(r"^\d+ ", "", regex=True),
+        ident=table["nom_site"].str.split("_").str[:2].str.join("_"),
+    )  # fmt: skip
+    use = table["value_type"].eq("Comptée") & (table["cars"] > 0) & (table["year"] >= SINCE)
+    table = table[use & ~table["year"].isin(PANDEMIC)]
+    return table.sort_values("year").drop_duplicates("ident", keep="last").reset_index(drop=True)
+
+
+def angers() -> gpd.GeoDataFrame:
+    """Weeks of counting in the city, as cars on an average day, at the middle of each stretch."""
+    table = gpd.read_file(ANGERS / "latest.geojson").to_crs(2154)
+    one_way = table["sens_uniq"].eq("OUI")
+    table = table.assign(
+        cars=table["tmjo_tv_2_sens"].astype(float) * ALL_DAYS * np.where(one_way, 2, 1),
+        year=pd.to_numeric(table["s1_annee"], errors="coerce"), ident=table["cptr_alm"],
+        geometry=shapely.line_interpolate_point(longest(table.geometry), 0.5, normalized=True),
+    )  # fmt: skip
+    use = (table["cars"] > 0) & (table["year"] >= SINCE) & ~table["year"].isin(PANDEMIC)
+    return table[use].reset_index(drop=True)
+
+
+def loire(region: str, streets: pd.DataFrame) -> pd.DataFrame:
+    """Two departments' counts and the city of Angers', each with its street, or -1."""
+    refs = route_numbers(region)
+    parts = [
+        table.assign(on=match(table, streets, refs), source=source)
+        for table, source in ((maine_et_loire(), "Maine-et-Loire"), (loiret(), "Loiret"))
+    ]
+    city = angers()
+    parts.append(city.assign(on=clearly_on(city.geometry.to_numpy(), streets), source="Angers"))
+    return pd.concat(parts, ignore_index=True)[
+        ["ident", "source", "cars", "on", "year", "geometry"]
+    ]
+
+
+CITIES = {
+    "gironde": bordeaux,
+    "ille-et-vilaine": rennes,
+    "bologna-modena": bologna,
+    "loire-valley": loire,
+}
+# Here some counts are on numbered roads, often without a name.
+NUMBERED = ("bologna-modena", "loire-valley")
 
 
 def published(region: str, streets: pd.DataFrame) -> np.ndarray:
@@ -252,7 +338,7 @@ def published(region: str, streets: pd.DataFrame) -> np.ndarray:
     found = CITIES[region](region, streets)
     found = found[found["on"] >= 0]
     names = streets.drop_duplicates("way").set_index("way")["name"].fillna("")
-    if region == "bologna-modena":  # its stations are on numbered roads, often without a name
+    if region in NUMBERED:
         numbers = names.index.map(route_numbers(region)).fillna("")
         names = (names + ";" + numbers).str.strip(";")
     # A counted street without a name goes by its way, so its count stays on that way.

@@ -16,6 +16,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import geopandas as gpd
 import numpy as np
 import pandas as pd
 import rasterio
@@ -74,6 +75,7 @@ LAGOON_M = 5  # a gap whose nearest height is below this is taken for water
 IGN_TILE, SPANISH_TILE = 4_000, 1_000  # cells a side in one request
 NO_HEIGHT = -9_999.0
 SPANISH_TRIES = 4
+SPAIN_MARGIN_M = 300  # the outline of its provinces is a simplified one
 SPAIN_EDGE = (3.4, 43.5)  # nothing Spanish is east or north of this, in degrees
 NEAR_ROADS_M = 60
 LOWEST_M = -20  # nothing in these countries that has a road is lower
@@ -231,6 +233,13 @@ def spanish_heights(box) -> tuple[np.ndarray, float, float, float]:
             if attempt == SPANISH_TRIES - 1:
                 raise
     raise AssertionError("not reached")
+
+
+def in_spain(heights: np.ndarray, transform) -> np.ndarray:
+    """Cells on the French grid that are in Spain, or within a few hundred metres of it."""
+    provinces = gpd.read_file(RAW / "spain/provinces.geojson").to_crs(FRENCH_GRID)
+    outline = shapely.buffer(provinces.geometry.to_numpy(), SPAIN_MARGIN_M)
+    return rasterize(outline, heights.shape, transform=transform).astype(bool)
 
 
 def fill_from_spain(heights: np.ndarray, transform, wanted: np.ndarray) -> None:
@@ -421,10 +430,11 @@ def elevation(box, lines: np.ndarray) -> Path:
         fill_lagoons(heights, near)
     elif not italian:
         # IGN also has heights abroad, but coarse ones that flatten the hills. Where a neighbor
-        # to the east has its own survey, that one is used.
+        # has its own survey, that one is used.
         own = np.full(heights.shape, np.nan, "float32")
         fill_from_germany(own, transform, near, box.utm)
         fill_from_switzerland(own, transform, near & np.isnan(own), box.utm)
+        fill_from_spain(own, transform, near & np.isnan(own) & in_spain(heights, transform))
         heights = np.where(np.isfinite(own), own, heights)
         fill_from_spain(heights, transform, near & np.isnan(heights))
     heights = close_small_gaps(heights)

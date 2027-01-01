@@ -1,8 +1,15 @@
 import geopandas as gpd
+import numpy as np
 import pandas as pd
 import shapely
 
-from cycling_utopia.city_counts import on_named_streets, own_street, two_way, words
+from cycling_utopia.city_counts import (
+    middle_of_range,
+    on_named_streets,
+    own_street,
+    two_way,
+    words,
+)
 
 
 def test_a_sensor_goes_by_its_own_street_and_not_the_crossing():
@@ -34,3 +41,9 @@ def test_a_sensor_goes_to_the_street_with_its_name():
         geometry=[shapely.Point(50, 1), shapely.Point(50, 4), shapely.Point(50, 0)],
     )
     assert on_named_streets(sensors, streets).tolist() == [1, 0, -1]
+
+
+def test_a_range_of_cars_becomes_its_middle():
+    assert middle_of_range("4 000 à 5 000 véh/j") == 4_500
+    assert middle_of_range("Inférieur à 500 véh/j") == 250
+    assert np.isnan(middle_of_range("inconnu"))

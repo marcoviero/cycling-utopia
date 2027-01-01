@@ -144,6 +144,9 @@ BOLOGNA = replace(
     other_limit=19,
 )
 
+# The French rules and traffic, with middle mapped limits in the province of Girona.
+CATALONIA = replace(FRANCE, name="Spain", typical_limit=None)
+
 
 @dataclass(frozen=True)
 class Region:
@@ -156,6 +159,7 @@ class Region:
     departments: tuple[str, ...] = ()  # in France: homes are only looked for here
     istat: int | None = None  # the same in Italy, the number of the region
     provinces: tuple[int, ...] = ()  # or the numbers of some of its provinces
+    spanish_provinces: tuple[str, ...] = ()  # the same in Spain
     # Scored areas shown together on one map. They share a grid, so nothing is scored again.
     joins: tuple[str, ...] = ()
 
@@ -189,6 +193,10 @@ LYON_BOX = (751_000, 6_358_000, 1_011_000, 6_650_000)
 EAST_BOX = (477_000, 6_119_000, 765_000, 6_390_000)
 # From there to the Mediterranean.
 PYRENEES_ORIENTALES_BOX = (550_000, 6_090_000, 760_000, 6_248_000)
+# Maine-et-Loire, Indre-et-Loire, Loir-et-Cher and Loiret, for the Loire valley.
+LOIRE_BOX = (326_000, 6_583_000, 755_000, 6_851_000)
+# The province of Girona, on the French grid like the Pyrenees areas beside it.
+GIRONA_BOX = (550_000, 6_015_000, 772_000, 6_201_000)
 # Liguria and at least 45 km around it, and Tuscany for its traffic counts, on the UTM 32 grid.
 LIGURIA_BOX = (334_000, 4_803_000, 630_000, 4_993_000)
 PIEDMONT_BOX = (268_000, 4_834_000, 562_000, 5_191_000)
@@ -272,6 +280,32 @@ REGIONS = {
         ),
         LYON_BOX,
         ("69", "01", "38"),
+    ),
+    "loire-valley": Region(
+        FRANCE,
+        2154,
+        (
+            "centre",
+            "pays-de-la-loire",
+            "poitou-charentes",
+            "basse-normandie",
+            "haute-normandie",
+            "ile-de-france",
+            "bourgogne",
+            "auvergne",
+            "limousin",
+            "bretagne",
+            "champagne-ardenne",
+        ),
+        LOIRE_BOX,
+        ("49", "37", "41", "45"),
+    ),
+    "girona": Region(
+        CATALONIA,
+        2154,
+        ("cataluna", "languedoc-roussillon", "midi-pyrenees"),
+        GIRONA_BOX,
+        spanish_provinces=("17",),
     ),
     "ariege-aude-tarn": Region(
         FRANCE,
