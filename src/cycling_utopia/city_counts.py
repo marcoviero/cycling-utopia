@@ -318,9 +318,9 @@ def loire(region: str, streets: pd.DataFrame) -> pd.DataFrame:
     ]
     city = angers()
     parts.append(city.assign(on=clearly_on(city.geometry.to_numpy(), streets), source="Angers"))
-    return pd.concat(parts, ignore_index=True)[
-        ["ident", "source", "cars", "on", "year", "geometry"]
-    ]
+    both = pd.concat(parts, ignore_index=True)
+    both["ident"] = both["source"] + " " + both["ident"].astype(str)
+    return both[["ident", "source", "cars", "on", "year", "geometry"]]
 
 
 CITIES = {
