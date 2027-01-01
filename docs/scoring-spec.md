@@ -870,3 +870,7 @@ Checks 3, 5, 8 and 9 apply as they are, 7 with Ligurian communes. Check 5 compar
 - 2026-12-31: **Rennes, the Loire valley and Girona are built,** and nothing is missing on any street (check 8). Checks made before scoring:
   - **Homes (check 7):** Ille-et-Vilaine 100% of communes of both sizes. The Loire valley 95.2% of the 937 with 200 people or more (limit 95%, so with little room) and 83.5% of the 103 smaller ones (limit 75%). Girona 98.0% of 197 and 95.8% of 24.
   - **Climbing (check 5),** against 5 m heights (limit 5%): 0.0% to +0.8% on three squares near Rennes, and +0.2% to +0.8% on five in the Loire valley. In Girona, against Spain's own 5 m model: -0.5% to +1.6% on four squares (Rocacorba, Garrotxa, Gavarres, Ripollès).
+- 2026-12-31: **Ille-et-Vilaine is scored,** with wind. Pavement only, 343 cells. No rule or weight was changed, and every check passes.
+  - **Surface (check 3):** of the small country road length called paved, 96% is (limit 90%). **First pass (check 9):** all cells were scored in full, and the two passes agree (rank correlation 0.98).
+  - The climbing of 40 long rides is overstated by 22% against a 300 m average (12.0 m per km against 9.9).
+  - Best where people live: Thorigné-Fouillard (0.63), Liffré (0.62), Cesson-Sévigné (0.59) and Redon (0.58), the lowest of any area in Europe so far. Everywhere: Paimpont (0.81), Plélan-le-Grand (0.78) and Saint-Just (0.77). Rennes itself has 0.40, Saint-Malo 0.45. Roads are quiet, but there is little climbing and, around the city, little scenery.
