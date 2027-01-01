@@ -136,3 +136,21 @@ def test_a_causeway_in_a_lagoon_gets_sea_level_and_a_gap_in_the_hills_stays():
     heights = np.array([[0.4, np.nan, np.nan, 300.0]])
     europe.fill_lagoons(heights, np.array([[False, True, True, False]]))
     assert heights[0, 1] == 0.4 and np.isnan(heights[0, 2])
+
+
+def test_worldcover_squares_are_named_after_their_southwest_corner():
+    assert europe.worldcover_squares(-9.5, 38.2, -8.1, 39.4) == [
+        "N36W012", "N36W009", "N39W012", "N39W009",
+    ]  # fmt: skip
+    assert europe.worldcover_squares(12.1, 41.5, 12.9, 41.9) == ["N39E012"]
+
+
+def test_built_up_land_gets_the_codes_of_paved_land():
+    built, natural = np.zeros((9, 9), "float32"), np.ones((9, 9))
+    built[:5, :5] = 100
+    built[7, 7], natural[8, 0] = 2, np.nan
+    codes = europe.built_up_codes(built, natural)
+    assert codes[1, 1] == 24  # built-up all around
+    assert codes[4, 4] == 23  # at the edge of the town
+    assert codes[7, 7] == 82  # a house in the woods
+    assert codes[2, 8] == 71 and codes[8, 0] == 250

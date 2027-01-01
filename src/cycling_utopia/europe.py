@@ -30,7 +30,7 @@ from rasterio.io import MemoryFile
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject, transform_bounds
 from rasterio.windows import from_bounds
-from scipy.ndimage import binary_dilation, distance_transform_edt
+from scipy.ndimage import binary_dilation, distance_transform_edt, uniform_filter
 from scipy.spatial import cKDTree
 
 from cycling_utopia.areas import RAW
@@ -85,7 +85,18 @@ LAND_STEP_M = 30  # as NLCD
 # CORINE classes counted as natural: forest, grassland, moor, scrub, bare land, wetland, water.
 CORINE_NATURAL = (*range(23, 35), *range(35, 40), *range(40, 45))
 CORINE_CLASSES = 44
+CORINE_SEA = 44
+SEA_KNOWN_M = 250  # how far out Copernicus's paving density goes
 ANDORRA = (1.40, 42.42, 1.79, 42.66)  # west, south, east, north
+# Regions built on ESA WorldCover while Copernicus's paving density can't be downloaded. Its limits
+# were set on Girona and tested on Liguria and Bologna-Modena (docs/scoring-spec.md, 2027-01-01).
+WITHOUT_PAVING_MAP = ("rome", "lisbon")
+WORLDCOVER = (
+    "/vsicurl/https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/"
+    "ESA_WorldCover_10m_2021_v200_{}_Map.tif"
+)
+WORLDCOVER_DEGREES, WORLDCOVER_BUILT = 3, 50  # size of a square; the class "built-up"
+BUILT_NATURAL, BUILT_PAVED, BUILT_HARD = 1, 75, 93  # percent of a cell, and of 3 x 3 cells
 SEALED_SHARE = 1  # percent of a cell's ground, from which it can't be natural
 # The NLCD codes that components.py looks for.
 HARD, PAVED, NATURAL, OTHER, UNKNOWN = 24, 23, 71, 82, 250
@@ -511,8 +522,8 @@ def corine_files() -> list:
     return files
 
 
-def corine(bounds, shape: tuple) -> np.ndarray:
-    """Which 30 m cells are natural: 1, 0, or NaN where CORINE has nothing."""
+def corine(bounds, shape: tuple, wanted: tuple = CORINE_NATURAL) -> np.ndarray:
+    """Which 30 m cells are natural, or `wanted`: 1, 0, or NaN where CORINE has nothing."""
     left, _, _, top = bounds
     classes = np.zeros(shape, "int16")
     for path in corine_files():
@@ -526,7 +537,7 @@ def corine(bounds, shape: tuple) -> np.ndarray:
             )  # fmt: skip
         classes = np.where(classes == 0, into, classes)
     known = (classes >= 1) & (classes <= CORINE_CLASSES)
-    return np.where(known, np.isin(classes, CORINE_NATURAL), np.nan)
+    return np.where(known, np.isin(classes, wanted), np.nan)
 
 
 def in_andorra(x: np.ndarray, y: np.ndarray, crs: int) -> np.ndarray:
@@ -559,6 +570,66 @@ def land_codes(sealed: np.ndarray, natural: np.ndarray) -> np.ndarray:
     return codes.astype("uint8")
 
 
+def worldcover_squares(west: float, south: float, east: float, north: float) -> list[str]:
+    """Names of the WorldCover squares that touch a box in degrees."""
+    step = WORLDCOVER_DEGREES
+    return [
+        f"{'N' if lat >= 0 else 'S'}{abs(lat):02d}{'E' if lon >= 0 else 'W'}{abs(lon):03d}"
+        for lat in range(int(south // step) * step, int(np.ceil(north)), step)
+        for lon in range(int(west // step) * step, int(np.ceil(east)), step)
+    ]
+
+
+def built_up(bounds, shape: tuple) -> np.ndarray:
+    """Percent of each 30 m cell that WorldCover calls built-up. Open sea has no square: 0."""
+    left, _, _, top = bounds
+    here = transform_bounds(EUROPEAN_GRID, 4326, *bounds, densify_pts=50)
+    share = np.zeros(shape, "float32")
+    options = {
+        "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
+        "GDAL_HTTP_MAX_RETRY": "5",
+        "GDAL_HTTP_RETRY_DELAY": "3",
+    }
+    with rasterio.Env(**options):
+        for name in worldcover_squares(*here):
+            try:
+                raster = rasterio.open(WORLDCOVER.format(name))
+            except rasterio.errors.RasterioIOError as error:
+                if "404" in str(error):
+                    continue
+                raise
+            with raster:
+                box = raster.bounds
+                west, east = max(here[0], box.left), min(here[2], box.right)
+                south, north = max(here[1], box.bottom), min(here[3], box.top)
+                if west >= east or south >= north:
+                    continue
+                window = from_bounds(west, south, east, north, raster.transform)
+                window = window.round_offsets().round_lengths()
+                classes = raster.read(1, window=window)
+                transform = raster.window_transform(window)
+            into = np.zeros(shape, "float32")
+            reproject(
+                np.where(classes == WORLDCOVER_BUILT, 100, 0).astype("float32"), into,
+                src_transform=transform, src_crs=CRS.from_epsg(4326),
+                dst_transform=from_origin(left, top, LAND_STEP_M, LAND_STEP_M),
+                dst_crs=CRS.from_epsg(EUROPEAN_GRID), src_nodata=-1, dst_nodata=-1,
+                resampling=Resampling.average,
+            )  # fmt: skip
+            share = np.maximum(share, into)
+    return share
+
+
+def built_up_codes(built: np.ndarray, natural: np.ndarray) -> np.ndarray:
+    """The same codes as `land_codes`, from the built-up share."""
+    codes = np.select(
+        [np.isnan(natural), uniform_filter(built, 3) >= BUILT_HARD, built >= BUILT_PAVED,
+         (natural == 1) & (built < BUILT_NATURAL)],
+        [UNKNOWN, HARD, PAVED, NATURAL], OTHER,
+    )  # fmt: skip
+    return codes.astype("uint8")
+
+
 def land(box) -> None:
     """Tree cover, and land cover in NLCD's codes."""
     folder = RAW / box.name
@@ -570,8 +641,13 @@ def land(box) -> None:
     trees = density("tcd", bounds)
     saved(folder / "canopy.tif", np.where(np.isnan(trees), 255, trees).astype("float32"),
           transform, EUROPEAN_GRID, 255)  # fmt: skip
-    sealed = density("imp", bounds)
-    codes = land_codes(sealed, corine(bounds, sealed.shape))
+    natural = corine(bounds, trees.shape)
+    if box.name.split("/")[0] in WITHOUT_PAVING_MAP:
+        sea = corine(bounds, trees.shape, (CORINE_SEA,)) == 1
+        natural[distance_transform_edt(sea) * LAND_STEP_M > SEA_KNOWN_M] = np.nan
+        codes = built_up_codes(built_up(bounds, trees.shape), natural)
+    else:
+        codes = land_codes(density("imp", bounds), natural)
     saved(folder / "land_cover.tif", codes, transform, EUROPEAN_GRID, UNKNOWN)
 
 
