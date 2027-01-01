@@ -79,7 +79,7 @@ SPANISH_TRIES = 4
 SPAIN_MARGIN_M = 300  # the outline of its provinces is a simplified one
 SPAIN_EDGE = (3.4, 43.5)  # nothing Spanish is east or north of this, in degrees
 NEAR_ROADS_M = 60
-LOWEST_M = -20  # nothing in these countries that has a road is lower
+LOWEST_M = -40  # no street is lower: a quarry near Óbidos goes down to -31
 BLENDED_CELLS, SMALL_GAP_CELLS = 2, 5
 LAND_STEP_M = 30  # as NLCD
 # CORINE classes counted as natural: forest, grassland, moor, scrub, bare land, wetland, water.
