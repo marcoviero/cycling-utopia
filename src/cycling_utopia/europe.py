@@ -70,6 +70,7 @@ GERMAN_GRID, GERMAN_SQUARE_M, GERMAN_AT_ONCE = 25832, 4_000, 6
 GERMANY_EDGE = (6.0, 47.5)  # nothing German is west or south of this near France, in degrees
 SWISS_GRID, SWISS_TILE_M, SWISS_AT_ONCE = 2056, 1_000, 6
 FRENCH_GRID, SPANISH_GRID, ITALIAN_GRID, EUROPEAN_GRID = 2154, 25830, 32632, 3035
+PORTUGUESE_GRID = 3763
 HEIGHT_STEP_M = 10
 LAGOON_M = 5  # a gap whose nearest height is below this is taken for water
 IGN_TILE, SPANISH_TILE = 4_000, 1_000  # cells a side in one request
@@ -222,6 +223,18 @@ def read_text_grid(answer: bytes) -> tuple[np.ndarray, float, float, float]:
         raise OSError(f"Spanish heights are incomplete: {len(lines)} of {rows} rows")
     data = np.array([np.array(line.split(), "float32") for line in lines])
     return data, head["xllcorner"], head["yllcorner"] + rows * step, step
+
+
+def portuguese_heights(bounds) -> np.ndarray:
+    """Portugal's laser survey, bare ground, averaged from 2 m to 10 m. NaN where there is none."""
+    west, south, east, north = bounds
+    with rasterio.open(RAW / "portugal/heights-10m.tif") as raster:
+        if raster.crs.to_epsg() != PORTUGUESE_GRID or raster.res != (HEIGHT_STEP_M, HEIGHT_STEP_M):
+            raise ValueError("Portugal's heights are on another grid")
+        window = from_bounds(west, south, east, north, raster.transform)
+        window = window.round_offsets().round_lengths()
+        data = raster.read(1, window=window, boundless=True, fill_value=raster.nodata)
+        return np.where(data == raster.nodata, np.nan, data).astype("float32")
 
 
 def spanish_heights(box) -> tuple[np.ndarray, float, float, float]:
@@ -418,8 +431,11 @@ def elevation(box, lines: np.ndarray) -> Path:
     if path.exists():
         return path
     bounds = rounded_out(box.bounds, HEIGHT_STEP_M)
-    italian = box.utm == ITALIAN_GRID
-    heights = italian_heights(bounds) if italian else french_heights(bounds)
+    italian, portuguese = box.utm == ITALIAN_GRID, box.utm == PORTUGUESE_GRID
+    if portuguese:
+        heights = portuguese_heights(bounds)
+    else:
+        heights = italian_heights(bounds) if italian else french_heights(bounds)
     transform = from_origin(bounds[0], bounds[3], HEIGHT_STEP_M, HEIGHT_STEP_M)
     near = shapely.buffer(lines, NEAR_ROADS_M, quad_segs=2)
     near = rasterize(near, heights.shape, transform=transform).astype(bool)
@@ -428,7 +444,7 @@ def elevation(box, lines: np.ndarray) -> Path:
         heights = np.where(empty, french_heights(bounds, ITALIAN_GRID), heights)
         fill_from_switzerland(heights, transform, empty & np.isnan(heights), ITALIAN_GRID)
         fill_lagoons(heights, near)
-    elif not italian:
+    elif not italian and not portuguese:
         # IGN also has heights abroad, but coarse ones that flatten the hills. Where a neighbor
         # has its own survey, that one is used.
         own = np.full(heights.shape, np.nan, "float32")

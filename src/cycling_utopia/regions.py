@@ -48,6 +48,8 @@ def nearest_town(state: str, x: np.ndarray, y: np.ndarray) -> np.ndarray:
             folder, codes = "france", region.departments
         elif region.spanish_provinces:
             folder, codes = "spain", region.spanish_provinces
+        elif region.portuguese:
+            folder, codes = "portugal", region.portuguese
         else:
             folder, codes = "italy", (region.istat,)
         lists = [pd.read_json(RAW / f"{folder}/communes-{code}.json") for code in codes]

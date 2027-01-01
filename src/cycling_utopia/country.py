@@ -174,6 +174,22 @@ CATALONIA = replace(
 )
 
 
+# The French rules and traffic, with middle mapped limits around Lisbon.
+PORTUGAL = replace(
+    FRANCE,
+    name="Portugal",
+    typical_limit={
+        "motorway": (75, 62),
+        "trunk": (56, 50),
+        "primary": (43, 31),
+        "secondary": (31, 31),
+        "tertiary": (31, 31),
+        "unclassified": (19, 31),
+    },
+    other_limit=31,
+)
+
+
 @dataclass(frozen=True)
 class Region:
     country: Country
@@ -186,6 +202,7 @@ class Region:
     istat: int | None = None  # the same in Italy, the number of the region
     provinces: tuple[int, ...] = ()  # or the numbers of some of its provinces
     spanish_provinces: tuple[str, ...] = ()  # the same in Spain
+    portuguese: tuple[str, ...] = ()  # and in Portugal, the numbers of districts or municipalities
     # Scored areas shown together on one map. They share a grid, so nothing is scored again.
     joins: tuple[str, ...] = ()
 
@@ -230,6 +247,8 @@ PIEDMONT_BOX = (268_000, 4_834_000, 562_000, 5_191_000)
 BOLOGNA_BOX = (572_000, 4_835_000, 772_000, 5_026_000)
 # The province of Rome, with the Castelli Romani.
 ROME_BOX = (680_000, 4_546_000, 902_000, 4_734_000)
+# The district of Lisbon and the rest of its metropolitan area, on Portugal's own grid.
+LISBON_BOX = (-164_000, -185_000, 14_000, 7_000)
 TUSCANY_BOX = (540_000, 4_660_000, 790_000, 4_950_000)
 
 REGIONS = {
@@ -372,6 +391,15 @@ REGIONS = {
         provinces=(37, 36),
     ),
     "rome": Region(ROME, 32632, ("centro", "sud"), ROME_BOX, istat=12, provinces=(58,)),
+    "lisbon": Region(
+        PORTUGAL,
+        3763,
+        ("portugal",),
+        LISBON_BOX,
+        # Lisbon, and then Alcochete, Almada, Barreiro, Moita, Montijo, Palmela, Seixal, Sesimbra
+        # and Setúbal.
+        portuguese=("11", "1502", "1503", "1504", "1506", "1507", "1508", "1510", "1511", "1512"),
+    ),
     "tuscany": Region(ITALY, 32632, ("centro", "nord-est", "nord-ovest"), TUSCANY_BOX, istat=9),
 }
 REGIONS |= {

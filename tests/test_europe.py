@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import shapely
+from rasterio.transform import from_origin
 
 from cycling_utopia import europe
 from cycling_utopia.conditions import good_days
@@ -18,6 +19,19 @@ def test_a_hole_in_a_density_stays_a_hole_when_averaged():
     data = np.full((3, 6), 10.0)
     data[0, 0] = np.nan
     assert np.isnan(europe.averaged(data, 3)[0, 0]) and europe.averaged(data, 3)[0, 1] == 10
+
+
+def test_portuguese_heights_keep_their_place(tmp_path, monkeypatch):
+    data = np.arange(12, dtype="float32").reshape(3, 4)
+    data[0, 0] = europe.NO_HEIGHT
+    (tmp_path / "portugal").mkdir()
+    grid = from_origin(-100, 50, 10, 10)
+    europe.saved(tmp_path / "portugal/heights-10m.tif", data, grid, 3763, europe.NO_HEIGHT)
+    monkeypatch.setattr(europe, "RAW", tmp_path)
+    got = europe.portuguese_heights((-110, 20, -70, 50))  # starts one column west of the data
+    assert got.shape == (3, 4)
+    assert np.isnan(got[:, 0]).all() and np.isnan(got[0, 1])
+    assert got[1, 1:].tolist() == [4, 5, 6]
 
 
 def test_spanish_text_grids_are_read_with_their_decimals():
