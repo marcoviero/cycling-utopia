@@ -869,4 +869,4 @@ Checks 3, 5, 8 and 9 apply as they are, 7 with Ligurian communes. Check 5 compar
   - The first run stopped while saving, because counters had both numbers and names as labels. Nothing else was changed.
 - 2026-12-31: **Rennes, the Loire valley and Girona are built,** and nothing is missing on any street (check 8). Checks made before scoring:
   - **Homes (check 7):** Ille-et-Vilaine 100% of communes of both sizes. The Loire valley 95.2% of the 937 with 200 people or more (limit 95%, so with little room) and 83.5% of the 103 smaller ones (limit 75%). Girona 98.0% of 197 and 95.8% of 24.
-  - **Climbing (check 5),** against 5 m heights (limit 5%): 0.0% to +0.8% on three squares near Rennes, and +0.2% to +0.8% on five in the Loire valley.
+  - **Climbing (check 5),** against 5 m heights (limit 5%): 0.0% to +0.8% on three squares near Rennes, and +0.2% to +0.8% on five in the Loire valley. In Girona, against Spain's own 5 m model: -0.5% to +1.6% on four squares (Rocacorba, Garrotxa, Gavarres, Ripollès).
