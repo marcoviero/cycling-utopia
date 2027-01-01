@@ -214,6 +214,8 @@ LIGURIA_BOX = (334_000, 4_803_000, 630_000, 4_993_000)
 PIEDMONT_BOX = (268_000, 4_834_000, 562_000, 5_191_000)
 # The provinces of Bologna and Modena.
 BOLOGNA_BOX = (572_000, 4_835_000, 772_000, 5_026_000)
+# The province of Rome, with the Castelli Romani.
+ROME_BOX = (680_000, 4_546_000, 902_000, 4_734_000)
 TUSCANY_BOX = (540_000, 4_660_000, 790_000, 4_950_000)
 
 REGIONS = {
@@ -355,6 +357,7 @@ REGIONS = {
         istat=8,
         provinces=(37, 36),
     ),
+    "rome": Region(ITALY, 32632, ("centro", "sud"), ROME_BOX, istat=12, provinces=(58,)),
     "tuscany": Region(ITALY, 32632, ("centro", "nord-est", "nord-ovest"), TUSCANY_BOX, istat=9),
 }
 REGIONS |= {
