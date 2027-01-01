@@ -144,6 +144,20 @@ BOLOGNA = replace(
     other_limit=19,
 )
 
+# The same, with middle mapped limits in the province of Rome.
+ROME = replace(
+    ITALY,
+    typical_limit={
+        "motorway": (81, 43),
+        "trunk": (56, 31),
+        "primary": (37, 31),
+        "secondary": (31, 31),
+        "tertiary": (31, 31),
+        "unclassified": (31, 31),
+    },
+    other_limit=31,
+)
+
 # The French rules and traffic, with middle mapped limits in the province of Girona.
 CATALONIA = replace(
     FRANCE,
@@ -357,7 +371,7 @@ REGIONS = {
         istat=8,
         provinces=(37, 36),
     ),
-    "rome": Region(ITALY, 32632, ("centro", "sud"), ROME_BOX, istat=12, provinces=(58,)),
+    "rome": Region(ROME, 32632, ("centro", "sud"), ROME_BOX, istat=12, provinces=(58,)),
     "tuscany": Region(ITALY, 32632, ("centro", "nord-est", "nord-ovest"), TUSCANY_BOX, istat=9),
 }
 REGIONS |= {
