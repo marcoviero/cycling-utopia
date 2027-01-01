@@ -189,12 +189,19 @@ function update() {
   detail();
 }
 
-document.title = $("heading").textContent = "The best cycling in " + (STATE.startsWith("pyrenees-") ? "the " : "") + STATES[STATE];
+document.title = $("heading").textContent = "The best cycling in " + (/^(pyrenees-|loire-)/.test(STATE) ? "the " : "") + STATES[STATE];
+// One menu of every map. A European name ends with its country, which becomes its group.
+const groups = {};
 Object.entries(STATES).forEach(([id, name]) => {
-  const link = make("a", { href: "state.html?state=" + id, textContent: name });
-  if (id === STATE) link.setAttribute("aria-current", "page");
-  $("states").append(link);
+  const [place, country] = name.split(/, (?=[^,]*$)/);
+  const group = country ? "Europe: " + country : "USA";
+  groups[group] ??= make("optgroup", { label: group });
+  groups[group].append(make("option", { value: id, textContent: country ? place : name }));
 });
+$("place").append(...Object.values(groups));
+$("place").value = STATE;
+$("place").onchange = () => { location.search = "?state=" + $("place").value; };
+addEventListener("pageshow", () => { $("place").value = STATE; });  // after the browser's back button
 function choose(id, texts, change) {
   texts.forEach((text, k) => {
     const b = make("button", { textContent: text });
