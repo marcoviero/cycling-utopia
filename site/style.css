@@ -64,6 +64,7 @@ th:first-child, td:first-child { text-align: left; }
 #regions .name { display: flex; justify-content: space-between; gap: .5rem; }
 #regions small { display: block; color: var(--ink-2); }
 #regions button[aria-pressed="true"] small { color: inherit; }
+#regions button.hover { border-color: var(--series-2); box-shadow: inset 4px 0 0 var(--series-2); }
 @media (max-width: 1000px) {
   .state main { grid-template-columns: minmax(0, 1fr); }
   .state #list { height: 320px; }
