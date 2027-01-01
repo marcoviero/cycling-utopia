@@ -145,7 +145,19 @@ BOLOGNA = replace(
 )
 
 # The French rules and traffic, with middle mapped limits in the province of Girona.
-CATALONIA = replace(FRANCE, name="Spain", typical_limit=None)
+CATALONIA = replace(
+    FRANCE,
+    name="Spain",
+    typical_limit={
+        "motorway": (62, 62),
+        "trunk": (56, 37),
+        "primary": (56, 31),
+        "secondary": (50, 25),
+        "tertiary": (37, 25),
+        "unclassified": (19, 19),
+    },
+    other_limit=19,
+)
 
 
 @dataclass(frozen=True)
